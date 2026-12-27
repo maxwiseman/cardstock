@@ -3,6 +3,26 @@ import CloudKit
 import SwiftUI
 
 #if os(macOS)
+    import CardstockServer
+
+    @main
+    enum MacEntry {
+        @MainActor static func main() async {
+            let arguments = CommandLine.arguments.dropFirst()
+            guard arguments.first == "--mcp" else {
+                CardstockApp.main()
+                return
+            }
+            guard arguments.dropFirst().allSatisfy({ $0 == "--read-only" }) else {
+                FileHandle.standardError.write(Data("Usage: Cardstock --mcp [--read-only]\n".utf8))
+                exit(1)
+            }
+            await MCPServer.run(arguments: arguments.dropFirst()) {
+                UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier ?? "")?[StudyIntegration.mcpKey] as? Bool == true
+            }
+        }
+    }
+
     struct StudyScope {
         let category: String?
         let hasReady: Bool
@@ -43,7 +63,9 @@ import SwiftUI
     }
 #endif
 
+#if !os(macOS)
 @main
+#endif
 struct CardstockApp: App {
     private let workspace: Result<Workspace, Error> = Result { try Workspace() }
     #if os(macOS)

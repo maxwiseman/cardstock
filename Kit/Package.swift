@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS(.v26), .iOS(.v26)],
     products: [
         .library(name: "CardKit", targets: ["CardKit"]),
+        .library(name: "CardstockServer", targets: ["CardstockServer"]),
         .executable(name: "cardstock-mcp", targets: ["CardstockMCP"])
     ],
     dependencies: [
@@ -19,7 +20,8 @@ let package = Package(
             .product(name: "ZIPFoundation", package: "ZIPFoundation"),
             .product(name: "libzstd", package: "zstd")
         ]),
-        .executableTarget(name: "CardstockMCP", dependencies: ["CardKit"]),
+        .target(name: "CardstockServer", dependencies: ["CardKit"]),
+        .executableTarget(name: "CardstockMCP", dependencies: ["CardstockServer"]),
         .testTarget(name: "CardKitTests", dependencies: ["CardKit"], resources: [.copy("Fixtures")])
     ]
 )

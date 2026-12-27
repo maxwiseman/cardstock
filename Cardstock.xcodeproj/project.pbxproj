@@ -44,7 +44,7 @@
       dependencies = (B10000000000000000000109,B10000000000000000000209,);
       fileSystemSynchronizedGroups = (A10000000000000000000008,);
       name = Cardstock;
-      packageProductDependencies = (A1000000000000000000000F,A10000000000000000000016,A10000000000000000000019,);
+      packageProductDependencies = (A1000000000000000000000F,A10000000000000000000016,A10000000000000000000019,A1000000000000000000001B,);
       productName = Cardstock;
       productReference = A10000000000000000000009;
       productType = "com.apple.product-type.application";
@@ -75,9 +75,11 @@
       defaultConfigurationName = Release;
     };
     A1000000000000000000000B = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B20000000000000000000002,B10000000000000000000015,B10000000000000000000016,); runOnlyForDeploymentPostprocessing = 0; };
-    A1000000000000000000000C = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000014,A10000000000000000000017,A1000000000000000000001A,); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000000C = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000014,A10000000000000000000017,A1000000000000000000001A,A1000000000000000000001C,); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000D = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000E = { isa = XCLocalSwiftPackageReference; relativePath = Kit; };
+    A1000000000000000000001B = { isa = XCSwiftPackageProductDependency; package = A1000000000000000000000E; productName = CardstockServer; };
+    A1000000000000000000001C = { isa = PBXBuildFile; platformFilter = macos; productRef = A1000000000000000000001B; };
     A1000000000000000000000F = { isa = XCSwiftPackageProductDependency; package = A1000000000000000000000E; productName = CardKit; };
     A10000000000000000000010 = { isa = XCBuildConfiguration; baseConfigurationReference = A10000000000000000000012; buildSettings = {}; name = Debug; };
     A10000000000000000000011 = { isa = XCBuildConfiguration; baseConfigurationReference = A10000000000000000000012; buildSettings = {}; name = Release; };

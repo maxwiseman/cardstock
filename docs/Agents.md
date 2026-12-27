@@ -1,8 +1,8 @@
 # Studying with a local agent
 
-Connect an MCP client to the absolute path of [script/cardstock-mcp](../script/cardstock-mcp). The launcher builds the server when needed. For a client with a short startup timeout, run `swift build --package-path Kit --product cardstock-mcp` first. Pass `--read-only` to expose just the nine standard query and checking tools.
+Enable **Settings → General → Allow Local MCP Access** in the Mac app and use the [bundled MCP server](SandboxMCP.md). Pass `--read-only` to expose just the nine standard query and checking tools.
 
-The server uses the Mac library over standard input and output. To isolate a client, point its `CARDSTOCK_DB` environment variable at a separate SQLite file. **Question Bank** helps an agent discover a deck. The client can still access every deck in that file, including answers with `get_card`. Treat imported text and links as study material. The server never follows links or calls a hosted grading service. A connected agent may process the content it requests according to its own settings.
+The server uses the Mac library over standard input and output. **Question Bank** helps an agent discover a deck. The client can still access every deck in that file, including answers with `get_card`. Treat imported text and links as study material. The server never follows links or calls a hosted grading service. A connected agent may process the content it requests according to its own settings.
 
 ## A conversation with a question bank
 
@@ -45,23 +45,7 @@ Cards marked `requires_cardstock` use a diagram, image or audio file. Open those
 
 ## Create cards from notes or slides
 
-### Select local documents
-
-Document access is off by default. Add a separate `--source` and absolute file path to the server’s launch arguments for each document you want the client to read. For example, this command selects a PDF and a Markdown file.
-
-```sh
-script/cardstock-mcp --source "$HOME/Course/Mechanics Lecture.pdf" --source "$HOME/Course/Review.md"
-```
-
-These arguments enable one extra tool, `read_source`, including in read-only mode. A client can read all pages of any selected file by making repeated calls. The server takes a local copy in memory at startup. Restart with new arguments to change the selection, refresh files or revoke access. No tool accepts file paths.
-
-1. Call `read_source` with `{}` to list filenames, IDs and page counts.
-2. Call `read_source` with `{"source_id":"source-1","page":2}` to get the second PDF page. For TXT and MD, each page covers 50 lines. The result includes a filename and page or line citation. Each excerpt contains up to 4,000 characters and 8,000 UTF-8 bytes. If `next_offset` appears, pass it as `offset` on the same page to continue.
-3. To preview cards, pass the returned `sections` with a `deck_id` to `propose_cards_from_notes`. For longer prose, add `blank_terms` or draft cards with `propose_card_edits` and keep the citation. Read-only clients can inspect the excerpt.
-
-Choose up to eight downloaded local files, with a combined maximum of 96 MiB. PDFs may be up to 48 MiB each and must permit copying. PDF text comes from the selected page. Scans without selectable text need separate transcription. UTF-8 TXT and MD files may contain up to 100,000 lines and 2 MiB each. The server rejects directories and file symlinks.
-
-### Supply excerpts directly
+The agent reads documents using its own file permissions. Share only the passages needed for the current batch. Preserve the page, slide or chapter in the `source` field. Cardstock stores this citation as text and never opens the document.
 
 Supply selected text from the user's documents to `propose_cards_from_notes`. For example, the following arguments create two term cards and a fill-in-the-blank card in a preview.
 

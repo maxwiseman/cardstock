@@ -91,7 +91,7 @@ Choose **Import** in the library toolbar or drag a file into the Mac window. The
 
 ## Storage and sync
 
-The app and the local MCP server use the same SQLite library on Mac at `~/Library/Application Support/Cardstock/Library.sqlite`. The Mac app uses AppKit for its card table and file panels, and SwiftUI for the shared views. The iOS app stores its own SQLite database. Shared models, imports, scheduling, progress, cloud sync and the MCP executable live in [Kit](Kit). [VoiceKit](VoiceKit) keeps optional speech synthesis out of the agent process. The three Xcode targets share one project for all platforms.
+The Mac app and its bundled MCP server share `Library/Application Support/Cardstock/Library.sqlite` within the Mac app sandbox. The Mac app uses AppKit for its card table and file panels, and SwiftUI for the shared views. The iOS app stores its own SQLite database. Shared models, imports, scheduling, progress, cloud sync and the MCP executable live in [Kit](Kit). [VoiceKit](VoiceKit) provides optional speech synthesis for the app. The three Xcode targets share one project for all platforms.
 
 A checkout without `Local.xcconfig` runs locally on Mac and in the simulator. To enable iCloud in a fresh checkout, copy [Cloud.xcconfig](Cloud.xcconfig) to `Local.xcconfig`, replace the placeholder with the signing team and use automatic signing for the app and its two extensions. Use an app identifier your team owns and enable its CloudKit container named `iCloud.<bundle identifier>`. The default bundle ID is `com.maxwiseman.Cardstock`. Override `CARDSTOCK_BUNDLE_ID` in the local file if needed. Register the `.Share` and `.Widgets` suffixes and grant the app and both extensions the same `group.<bundle identifier>` App Group. Local signing settings are ignored by Git.
 
@@ -105,22 +105,20 @@ The [Daily Review widget](docs/Widgets.md) shows due counts and a seven-day summ
 
 ## Local agents
 
-[script/cardstock-mcp](script/cardstock-mcp) runs a local newline-delimited JSON-RPC server over standard input and output. The launcher builds the executable if needed. Run `swift build --package-path Kit --product cardstock-mcp` once before connecting a client with a short startup timeout. No global MCP client settings are changed by this project.
-
-For a client that uses an `mcpServers` object, replace `/path/to/cardstock` with the absolute path to your checkout. This example enables all 20 tools. Add `"--read-only"` to the arguments to expose only the nine query and checking tools.
+Enable **Settings → General → Allow Local MCP Access** and connect to the [bundled MCP server](docs/SandboxMCP.md). Any local program that can start it can access all decks while this setting is on. Update the executable path if the app is installed elsewhere. This example enables all 20 tools. Add `"--read-only"` to the arguments to expose only the nine query and checking tools.
 
 ```json
 {
   "mcpServers": {
     "cardstock": {
-      "command": "/path/to/cardstock/script/cardstock-mcp",
-      "args": []
+      "command": "/Applications/Cardstock.app/Contents/MacOS/Cardstock",
+      "args": ["--mcp"]
     }
   }
 }
 ```
 
-**Question Bank** is a per-deck setting for discovery. It is independent of deck size. The client can access all decks in the selected database. To isolate a client, set its `CARDSTOCK_DB` environment variable to the absolute path of a separate SQLite file. For a temporary Mac UI that cannot sync to iCloud, use the demo launcher.
+**Question Bank** is a per-deck setting for discovery. It is independent of deck size. The client can access all decks in the selected database. For a temporary Mac UI that cannot sync to iCloud, use the demo launcher.
 
 | Task | Tools and limits |
 | --- | --- |
@@ -134,7 +132,7 @@ For a client that uses an `mcpServers` object, replace `/path/to/cardstock` with
 
 Use `color` and `icon` on create or update. Colors are `iris`, `citrus`, `mint`, `rose`, `sky` and `sand`. Icons are `planet`, `sunburst`, `orbit`, `wave`, `globe`, `spiral`, `atom`, `book`, `bolt`, `leaf`, `formula` and `landmark`.
 
-Optional `--source /absolute/path/to/lecture.pdf` arguments enable one extra tool for reading selected PDF, TXT and Markdown sources by page. Agents can read each selected document in full through multiple calls. File access is disabled by default. The [agent guide](docs/Agents.md) covers drafting from cited excerpts, checking study-guide coverage, auditing duplicates and unclear cards, inspecting weak sets, conducting a conversational quiz and previewing a batch before applying it. Your MCP client can process what it reads according to its own settings.
+Agents read their own authorized documents and send selected text and citations to Cardstock. The [agent guide](docs/Agents.md) covers drafting from cited excerpts, checking study-guide coverage, auditing duplicates and unclear cards, inspecting weak sets, conducting a conversational quiz and previewing a batch before applying it. Your MCP client can process what it reads according to its own settings.
 
 A good agent instruction is “From my history question bank, ask me one Key Dates question at a time. Hide the correct answer until I respond. Avoid repeats, and ask before saving a grade.”
 

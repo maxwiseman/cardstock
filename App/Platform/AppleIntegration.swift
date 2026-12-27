@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 nonisolated enum StudyIntegration {
     static let handoffType = "com.maxwiseman.Cardstock.study"
     static let handoffKey = "continueStudyWithHandoff"
+    static let mcpKey = "allowLocalMCP"
     static let searchKey = "showCardsInSpotlight"
     static let domain = "com.maxwiseman.Cardstock.cards"
     static let itemPrefix = domain + ":"
