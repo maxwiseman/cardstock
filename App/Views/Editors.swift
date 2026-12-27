@@ -11,6 +11,8 @@ struct EditorFrame<Content: View>: View {
     var action: String = "Save"
     var disabled = false
     var hasChanges = false
+    /// False while Return belongs to a text field.
+    var returnSaves = true
     let save: () -> Void
     @ViewBuilder var content: Content
 
@@ -43,7 +45,8 @@ struct EditorFrame<Content: View>: View {
                 HStack {
                     Spacer()
                     cancel
-                    Button(action, action: save).keyboardShortcut(.defaultAction).disabled(disabled)
+                    Button(action, action: save).keyboardShortcut(returnSaves ? .defaultAction : nil)
+                        .disabled(disabled)
                 }.padding(16)
             }
             .interactiveDismissDisabled(hasChanges || !enabled)

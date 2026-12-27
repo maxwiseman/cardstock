@@ -25,6 +25,7 @@ struct DeckReport: Hashable {
 
 enum Sheet: Identifiable {
     case deck(Deck?)
+    case composer
     case card(Flashcard)
     case importing(URL?)
     case exporting(Deck)
@@ -38,6 +39,7 @@ enum Sheet: Identifiable {
     var id: String {
         switch self {
         case .deck(let deck): "deck" + (deck?.id ?? "")
+        case .composer: "composer"
         case .card(let card): "card" + card.id
         case .importing: "import"
         case .exporting(let deck): "export" + deck.id

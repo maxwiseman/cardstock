@@ -75,6 +75,14 @@ struct LibraryView: View {
                         Label("Import", systemImage: "square.and.arrow.down")
                     }
                     .help("Import Anki or text file")
+                    if DeckComposer.isSupported {
+                        Button {
+                            model.sheet = .composer
+                        } label: {
+                            Label("Describe a Deck", systemImage: "sparkles")
+                        }
+                        .help("Describe a deck for Apple Intelligence to write")
+                    }
                     Button {
                         model.sheet = .deck(nil)
                     } label: {
@@ -107,6 +115,9 @@ struct LibraryView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("New Deck", systemImage: "rectangle.stack.badge.plus") { model.sheet = .deck(nil) }
+                        if DeckComposer.isSupported {
+                            Button("Describe a Deck", systemImage: "sparkles") { model.sheet = .composer }
+                        }
                         Button("Import", systemImage: "square.and.arrow.down") { model.chooseFile() }
                         if model.pendingDrafts > 0 {
                             Button("Shared Drafts (\(model.pendingDrafts))", systemImage: "tray") {
@@ -183,7 +194,10 @@ struct LibraryView: View {
                         : "Create a deck or bring over your cards from Anki.")
             } actions: {
                 Button(banksOnly ? "New Question Bank" : "New Deck") { model.sheet = .deck(nil) }
-                if !banksOnly { Button("Import…") { model.chooseFile() } }
+                if !banksOnly {
+                    if DeckComposer.isSupported { Button("Describe a Deck…") { model.sheet = .composer } }
+                    Button("Import…") { model.chooseFile() }
+                }
             }
         }
     }

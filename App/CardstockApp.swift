@@ -86,6 +86,11 @@ struct CardstockApp: App {
                         Button("New Deck…") { model.sheet = .deck(nil) }
                             .keyboardShortcut("n", modifiers: [.command, .shift])
                             .disabled(model.isPresenting)
+                        if DeckComposer.isSupported {
+                            Button("Describe a Deck…") { model.sheet = .composer }
+                                .keyboardShortcut("n", modifiers: [.command, .option])
+                                .disabled(model.isPresenting)
+                        }
                         Button("New Card…") {
                             if let deck = model.selected?.deck ?? model.decks.first?.deck {
                                 model.newCard(in: deck, category: scope?.category)
@@ -141,6 +146,7 @@ struct RootView: View {
             .sheet(item: $model.sheet, onDismiss: { model.refresh() }) { sheet in
                 switch sheet {
                 case .deck(let deck): DeckEditor(deck: deck)
+                case .composer: DeckComposerView()
                 case .card(let card):
                     if let deck = model.summary(card.deckID)?.deck, card.formula != nil {
                         FormulaEditor(deck: deck, existing: card, category: card.category)
