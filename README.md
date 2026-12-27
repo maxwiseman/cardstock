@@ -19,8 +19,8 @@ The quiz and progress screenshots use a temporary demo deck with simulated activ
 Use Xcode with Swift 6.2 or later and the macOS 26 and iOS 26 SDKs or newer. You can run the Mac app locally without an Apple Developer team.
 
 ```sh
-git clone https://github.com/maxwiseman/Cardstock.git
-cd Cardstock
+git clone https://github.com/maxwiseman/cardstock.git
+cd cardstock
 ./script/build_and_run.sh
 ```
 
@@ -107,13 +107,13 @@ The [Daily Review widget](docs/Widgets.md) shows due counts and a seven-day summ
 
 [script/cardstock-mcp](script/cardstock-mcp) runs a local newline-delimited JSON-RPC server over standard input and output. The launcher builds the executable if needed. Run `swift build --package-path Kit --product cardstock-mcp` once before connecting a client with a short startup timeout. No global MCP client settings are changed by this project.
 
-For a client that uses an `mcpServers` object, replace `/path/to/Cardstock` with the absolute path to your checkout. This example enables all 20 tools. Add `"--read-only"` to the arguments to expose only the nine query and checking tools.
+For a client that uses an `mcpServers` object, replace `/path/to/cardstock` with the absolute path to your checkout. This example enables all 20 tools. Add `"--read-only"` to the arguments to expose only the nine query and checking tools.
 
 ```json
 {
   "mcpServers": {
     "cardstock": {
-      "command": "/path/to/Cardstock/script/cardstock-mcp",
+      "command": "/path/to/cardstock/script/cardstock-mcp",
       "args": []
     }
   }
