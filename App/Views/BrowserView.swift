@@ -35,7 +35,7 @@ struct BrowserView: View {
                 cardList
             }
         }
-        .navigationTitle(title)
+
         #if DEBUG
             .onAppear {
                 if let id = page.deckID, model.initialDemoReport == id {
@@ -45,25 +45,31 @@ struct BrowserView: View {
             }
         #endif
         #if os(macOS)
+            .navigationTitle(title)
             .navigationSubtitle(model.windowSubtitle("\(total) \(total == 1 ? "card" : "cards")"))
         #else
-            .navigationBarTitleDisplayMode(summary != nil && total > 0 ? .large : .inline)
+            .navigationTitle(summary == nil || progress ? title : "")
+            .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
             if let summary {
-                if total > 0 {
-                    ToolbarItem(placement: .principal) {
-                        Picker("Deck view", selection: $progress) {
-                            Text("Cards").tag(false).help("Browse cards in this deck")
-                            #if os(iOS)
-                                Text("Deck Stats").tag(true)
-                            #else
-                                Text("Progress").tag(true).help("Compare progress by category")
-                            #endif
+                #if os(iOS)
+                    if progress && total > 0 {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Cards", systemImage: "rectangle.stack") { progress = false }
                         }
-                        .labelsHidden().pickerStyle(.segmented)
                     }
-                }
+                #else
+                    if total > 0 {
+                        ToolbarItem(placement: .principal) {
+                            Picker("Deck view", selection: $progress) {
+                                Text("Cards").tag(false).help("Browse cards in this deck")
+                                Text("Progress").tag(true).help("Compare progress by category")
+                            }
+                            .labelsHidden().pickerStyle(.segmented)
+                        }
+                    }
+                #endif
                 ToolbarItemGroup {
                     Menu {
                         DeckActions(summary: summary, category: progress ? nil : category)
@@ -98,22 +104,9 @@ struct BrowserView: View {
 
     var cardList: some View {
         VStack(spacing: 0) {
-            if total > 0 {
-                if let plan, let deck = summary?.deck, plan.daysLeft() > 0 {
-                    Button {
-                        model.sheet = .tools(deck, .exam)
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "calendar")
-                            Text("Exam · \(plan.target().formatted(.dateTime.month().day()))").fontWeight(.medium)
-                            Spacer()
-                            Text("Today’s Plan")
-                            Image(systemName: "chevron.right").font(.caption)
-                        }.font(.subheadline).contentShape(Rectangle())
-                    }.buttonStyle(.plain).foregroundStyle(.tint)
-                        .padding(.horizontal, 22).padding(.vertical, 8)
-                }
-                #if os(macOS)
+            #if os(macOS)
+                if total > 0 {
+                    examBanner
                     header
                     if let summary {
                         HStack {
@@ -152,49 +145,47 @@ struct BrowserView: View {
                             .labelsHidden().pickerStyle(.menu).fixedSize()
                         }.padding(.horizontal, 22).padding(.bottom, 10)
                     }
-                #else
-                    mobileHeader
-                #endif
-                Divider()
-            }
-            if items.isEmpty {
-                empty
-            } else {
-                #if os(macOS)
+
+                    Divider()
+                }
+                if items.isEmpty {
+                    empty
+                } else {
                     CardTable(rows: items, version: model.revision, model: model)
-                    if more {
-                        Button("Show More Cards") { loadMore() }.padding(10)
-                    }
-                #else
-                    List {
-                        ForEach(items) { item in
-                            Button {
-                                model.sheet = .card(item.card)
-                            } label: {
-                                MobileCardLabel(card: item.card)
+                    if more { Button("Show More Cards") { loadMore() }.padding(10) }
+                }
+            #else
+                if let summary {
+                    GeometryReader { geometry in
+                        let size = min(geometry.size.width * 0.8, geometry.size.height * 0.42)
+                        let top = geometry.safeAreaInsets.top
+                        List {
+                            Group {
+                                deckHeader(summary, coverHeight: top + size)
+                                    .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                                examBanner.listRowInsets(EdgeInsets())
+                                if items.isEmpty { empty.listRowSeparator(.hidden) }
+                                cardRows
                             }
-                            .buttonStyle(.plain)
-                            .swipeActions {
-                                Button("Delete", systemImage: "trash", role: .destructive) {
-                                    model.removal = .card(item.card)
-                                }
-                                Button("Star", systemImage: item.card.starred ? "star.slash" : "star") {
-                                    model.toggleStar(item.card)
-                                }.tint(.orange)
-                            }
-                            .contextMenu {
-                                Button(item.card.starred ? "Unstar" : "Star", systemImage: "star") {
-                                    model.toggleStar(item.card)
-                                }
-                                Button("Delete…", systemImage: "trash", role: .destructive) {
-                                    model.removal = .card(item.card)
-                                }
-                            }
+                            .listRowBackground(Color.clear)
                         }
-                        if more { Button("Show More Cards") { loadMore() } }
-                    }.listStyle(.plain)
-                #endif
-            }
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .modifier(ScrollingCover(deck: summary.deck, top: top, size: size))
+                        .ignoresSafeArea(.container, edges: .top)
+                    }
+                } else if items.isEmpty {
+                    empty
+                } else {
+                    HStack {
+                        Text("\(total) \(total == 1 ? "card" : "cards")").font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        studyMenu.buttonStyle(.borderedProminent)
+                    }.padding(.horizontal, 20).padding(.bottom, 14)
+                    Divider()
+                    List { cardRows }.listStyle(.plain)
+                }
+            #endif
         }
         #if os(macOS)
             .searchable(text: $search, prompt: "Search cards and tags")
@@ -223,67 +214,131 @@ struct BrowserView: View {
         model.start(mode, deckID: page.deckID, filter: effective, category: category, search: search)
     }
 
+    @ViewBuilder private var examBanner: some View {
+        if let plan, let deck = summary?.deck, plan.daysLeft() > 0 {
+            Button {
+                model.sheet = .tools(deck, .exam)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar")
+                    Text("Exam · \(plan.target().formatted(.dateTime.month().day()))").fontWeight(.medium)
+                    Spacer()
+                    Text("Today’s Plan")
+                    Image(systemName: "chevron.right").font(.caption)
+                }.font(.subheadline).contentShape(Rectangle())
+            }.buttonStyle(.plain).foregroundStyle(.tint)
+                .padding(.horizontal, 22).padding(.vertical, 8)
+        }
+    }
     #if os(iOS)
-        private var mobileHeader: some View {
-            HStack(spacing: 12) {
-                if let summary {
-                    Menu {
-                        Picker("Show", selection: $filter) {
-                            Text("All Cards").tag(CardFilter.all)
-                            Text("Due").tag(CardFilter.due)
-                            Text("New").tag(CardFilter.unseen)
-                            Text("Starred").tag(CardFilter.starred)
-                        }
-                        Menu("Category", systemImage: "tag") {
-                            Picker("Category", selection: $category) {
-                                Text("All Categories").tag(String?.none)
-                                ForEach(categories, id: \.self) { value in
-                                    Text(value.isEmpty ? "Uncategorized" : value).tag(Optional(value))
-                                }
-                            }.pickerStyle(.inline)
-                        }
-                        if filter != .all || category != nil {
-                            Button("Clear Filters", systemImage: "xmark") {
-                                category = nil
-                                filter = .all
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 7) {
-                            Image(
-                                systemName: filter == .all && category == nil
-                                    ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                            Text(filterTitle(summary)).font(.subheadline).lineLimit(1)
-                        }.contentShape(Rectangle())
-                    }
-                    .tint(filter == .all && category == nil ? .secondary : Color.accentColor)
-                    .accessibilityLabel("Filter cards")
-                    .accessibilityValue(filterTitle(summary))
-                } else {
-                    Text("\(total) \(total == 1 ? "card" : "cards")").font(.subheadline).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 2)
-                Menu {
-                    Button("Review", systemImage: "calendar") { study(.review) }.disabled(!hasReady)
-                    Button("Practice", systemImage: "rectangle.on.rectangle") { study(.practice) }
-                    Button("Quiz", systemImage: "checklist") { study(.quiz) }
-                    Button("Write", systemImage: "pencil.line") { study(.write) }
-                    if let summary {
-                        Divider()
-                        Button("Study Tools", systemImage: "graduationcap") {
-                            model.sheet = .tools(summary.deck, .overview)
-                        }
-                    }
+        @ViewBuilder private var cardRows: some View {
+            ForEach(items) { item in
+                Button {
+                    model.sheet = .card(item.card)
                 } label: {
+                    MobileCardLabel(card: item.card)
+                }
+                .buttonStyle(.plain)
+                .swipeActions {
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        model.removal = .card(item.card)
+                    }
+                    Button("Star", systemImage: item.card.starred ? "star.slash" : "star") {
+                        model.toggleStar(item.card)
+                    }.tint(.orange)
+                }
+                .contextMenu {
+                    Button(item.card.starred ? "Unstar" : "Star", systemImage: "star") {
+                        model.toggleStar(item.card)
+                    }
+                    Button("Delete…", systemImage: "trash", role: .destructive) {
+                        model.removal = .card(item.card)
+                    }
+                }
+            }
+            if more { Button("Show More Cards") { loadMore() } }
+        }
+
+        private var studyMenu: some View {
+            Menu {
+                Button("Review", systemImage: "calendar") { study(.review) }.disabled(!hasReady)
+                Button("Practice", systemImage: "rectangle.on.rectangle") { study(.practice) }
+                Button("Quiz", systemImage: "checklist") { study(.quiz) }
+                Button("Write", systemImage: "pencil.line") { study(.write) }
+                if let summary {
+                    Divider()
+                    Button("Study Tools", systemImage: "graduationcap") {
+                        model.sheet = .tools(summary.deck, .overview)
+                    }
+                }
+            } label: {
+                if summary != nil {
+                    HStack(spacing: 6) {
+                        Image(systemName: "play.fill")
+                        Text("Study")
+                    }
+                    .font(.headline)
+                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .frame(minWidth: 116)
+                } else {
                     HStack(spacing: 8) {
                         Text("Study").fontWeight(.medium)
                         Image(systemName: "chevron.down").font(.caption.bold())
                     }.padding(.horizontal, 4)
                 }
-                .buttonStyle(.borderedProminent)
-                .disabled(items.isEmpty)
-                .accessibilityLabel("Study")
-            }.padding(.horizontal, 20).padding(.top, 5).padding(.bottom, 14)
+            }
+            .disabled(items.isEmpty)
+            .accessibilityLabel("Study")
+        }
+
+        private func deckHeader(_ summary: DeckSummary, coverHeight: CGFloat) -> some View {
+            let filtered = filter != .all || category != nil
+            return VStack(spacing: 0) {
+                Color.clear.frame(height: coverHeight)
+                Text(title).font(.title2.bold()).multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                Text(filterTitle(summary)).font(.subheadline).foregroundStyle(.primary.opacity(0.75))
+                    .multilineTextAlignment(.center).padding(.top, 4)
+                if total > 0 {
+                    HStack(spacing: 14) {
+                        Menu {
+                            Picker("Show", selection: $filter) {
+                                Text("All Cards").tag(CardFilter.all)
+                                Text("Due").tag(CardFilter.due)
+                                Text("New").tag(CardFilter.unseen)
+                                Text("Starred").tag(CardFilter.starred)
+                            }
+                            Menu("Category", systemImage: "tag") {
+                                Picker("Category", selection: $category) {
+                                    Text("All Categories").tag(String?.none)
+                                    ForEach(categories, id: \.self) { value in
+                                        Text(value.isEmpty ? "Uncategorized" : value).tag(Optional(value))
+                                    }
+                                }.pickerStyle(.inline)
+                            }
+                            if filter != .all || category != nil {
+                                Button("Clear Filters", systemImage: "xmark") {
+                                    category = nil
+                                    filter = .all
+                                }
+                            }
+                        } label: {
+                            Image(
+                                systemName: filtered
+                                    ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+                        }
+                        .accessibilityLabel("Filter cards")
+                        .accessibilityValue(filterTitle(summary))
+                        .buttonStyle(.glass).buttonBorderShape(.circle)
+                        studyMenu.buttonStyle(.glassProminent).tint(Color.primary)
+                        Button("Deck Stats", systemImage: "chart.bar") { progress = true }
+                            .labelStyle(.iconOnly).buttonStyle(.glass).buttonBorderShape(.circle)
+                    }
+                    .controlSize(.large).padding(.top, 18)
+                }
+            }
+            .padding(.horizontal, 16).padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
         }
 
         private func filterTitle(_ summary: DeckSummary) -> String {
@@ -404,6 +459,69 @@ extension DeckSummary {
 }
 
 #if os(iOS)
+    private struct ScrollingCover: ViewModifier {
+        let deck: Deck
+        let top: CGFloat
+        let size: CGFloat
+        @Environment(\.colorScheme) private var scheme
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.colorSchemeContrast) private var contrast
+        @State private var offset: CGFloat = 0
+
+        func body(content: Content) -> some View {
+            // Carry the fade behind the title while keeping the artwork in place.
+            let height = top + size + min(88, size * 0.28)
+            let theme = deck.theme
+            let dark = scheme == .dark
+            let high = contrast == .increased
+            let surface =
+                dark
+                ? theme.ink.mix(with: .black, by: high ? 0.72 : 0.42)
+                : theme.paper.mix(with: .white, by: high ? 0.9 : 0.72)
+            let pull = max(0, -offset)
+            let collapse = max(0, offset)
+            let fadeDistance = max(1, size * 0.82)
+            let progress = min(1, collapse / fadeDistance)
+            content
+                .onScrollGeometryChange(for: CGFloat.self) { scroll in
+                    min(fadeDistance, scroll.contentOffset.y + scroll.contentInsets.top)
+                } action: { _, value in
+                    offset = value
+                }
+                .background(alignment: .top) {
+                    if progress < 1 {
+                        theme.paper
+                            .overlay(alignment: .top) {
+                                DeckIllustration(theme: theme, icon: deck.coverIcon)
+                                    .frame(width: size, height: size)
+                                    .scaleEffect(reduceMotion ? 1 : 1 + min(0.4, pull / max(size, 1)))
+                                    .blur(radius: reduceMotion ? 0 : 13 * progress)
+                                    .offset(
+                                        y: top - size * 0.045 - collapse * (reduceMotion ? 1 : 0.58) + pull
+                                            * (reduceMotion ? 1 : 0.5))
+                            }
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .white, location: 0.40),
+                                        .init(color: .white.opacity(0.95), location: 0.50),
+                                        .init(color: .white.opacity(0.80), location: 0.60),
+                                        .init(color: .white.opacity(0.55), location: 0.70),
+                                        .init(color: .white.opacity(0.28), location: 0.80),
+                                        .init(color: .white.opacity(0.08), location: 0.90),
+                                        .init(color: .clear, location: 1),
+                                    ], startPoint: .top, endPoint: .bottom)
+                            )
+                            .opacity(1 - progress * progress)
+                            .frame(height: max(0, height - offset))
+                            .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .background(surface)
+        }
+    }
+
     struct MobileCardLabel: View {
         let card: Flashcard
 
@@ -420,7 +538,7 @@ extension DeckSummary {
                     )
                     .font(.subheadline)
                     .foregroundStyle(
-                        MathMarkup(card.back).hasMath ? Color.primary : Color.secondary
+                        MathMarkup(card.back).hasMath ? Color.primary : Color.primary.opacity(0.72)
                     )
                     .lineLimit(2)
                 }
