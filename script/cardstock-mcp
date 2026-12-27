@@ -1,0 +1,9 @@
+#!/bin/bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+binary="$root/Kit/.build/debug/cardstock-mcp"
+if [[ ! -x "$binary" || "$root/Kit/Package.swift" -nt "$binary" || "$root/Kit/Package.resolved" -nt "$binary" ]] ||
+   [[ -n "$(find "$root/Kit/Sources" -type f -newer "$binary" -print -quit)" ]]; then
+    swift build --package-path "$root/Kit" --product cardstock-mcp >&2
+fi
+exec "$binary" "$@"

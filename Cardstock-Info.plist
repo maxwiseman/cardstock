@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Anki Decks</string>
+            <key>CFBundleTypeRole</key><string>Viewer</string>
+            <key>LSHandlerRank</key><string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>net.ankiweb.apkg</string>
+                <string>net.ankiweb.colpkg</string>
+                <string>net.ankiweb.collection</string>
+            </array>
+        </dict>
+    </array>
+    <key>LSSupportsOpeningDocumentsInPlace</key><true/>
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>net.ankiweb.apkg</string>
+            <key>UTTypeDescription</key><string>Anki Deck Package</string>
+            <key>UTTypeConformsTo</key><array><string>public.archive</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>apkg</string></array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>net.ankiweb.colpkg</string>
+            <key>UTTypeDescription</key><string>Anki Collection Package</string>
+            <key>UTTypeConformsTo</key><array><string>public.archive</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>colpkg</string></array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>net.ankiweb.collection</string>
+            <key>UTTypeDescription</key><string>Anki Collection</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key><array><string>anki2</string><string>anki21</string></array>
+            </dict>
+        </dict>
+    </array>
+    <key>CardstockAppGroup</key>
+    <string>$(CARDSTOCK_APP_GROUP)</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Speak an explanation to transcribe it on this device. Cardstock does not save your recording.</string>
+    <key>NSUserActivityTypes</key>
+    <array><string>com.maxwiseman.Cardstock.study</string></array>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER).review</string>
+            <key>CFBundleURLSchemes</key><array><string>cardstock</string></array>
+        </dict>
+    </array>
+</dict>
+</plist>

@@ -1,0 +1,5 @@
+// Copy as Local.xcconfig and enter the Apple Developer team for both platforms.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+CODE_SIGN_ENTITLEMENTS = Cardstock.entitlements
+CARDSTOCK_EXTENSION_ENTITLEMENTS = Extensions.entitlements
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) CLOUDKIT

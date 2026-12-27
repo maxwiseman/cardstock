@@ -1,0 +1,141 @@
+// !$*UTF8*$!
+{
+  archiveVersion = 1;
+  classes = {};
+  objectVersion = 77;
+  objects = {
+    A10000000000000000000001 = {
+      isa = PBXProject;
+      attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 2730; };
+      buildConfigurationList = A10000000000000000000002;
+      developmentRegion = en;
+      hasScannedForEncodings = 0;
+      knownRegions = (en,Base);
+      mainGroup = A10000000000000000000003;
+      packageReferences = (A1000000000000000000000E,A10000000000000000000015,A10000000000000000000018,);
+      preferredProjectObjectVersion = 77;
+      productRefGroup = A10000000000000000000004;
+      projectDirPath = "";
+      projectRoot = "";
+      targets = (A10000000000000000000005,B10000000000000000000100,B10000000000000000000200,);
+    };
+    A10000000000000000000002 = {
+      isa = XCConfigurationList;
+      buildConfigurations = (A10000000000000000000006,A10000000000000000000007);
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = Release;
+    };
+    A10000000000000000000003 = {
+      isa = PBXGroup;
+      children = (A10000000000000000000008,B10000000000000000000013,A10000000000000000000012,A10000000000000000000013,A10000000000000000000004);
+      sourceTree = "<group>";
+    };
+    A10000000000000000000004 = {
+      isa = PBXGroup;
+      children = (A10000000000000000000009,B10000000000000000000107,B10000000000000000000207,);
+      name = Products;
+      sourceTree = "<group>";
+    };
+    A10000000000000000000005 = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = A1000000000000000000000A;
+      buildPhases = (A1000000000000000000000B,A1000000000000000000000C,A1000000000000000000000D,B10000000000000000000012,);
+      buildRules = ();
+      dependencies = (B10000000000000000000109,B10000000000000000000209,);
+      fileSystemSynchronizedGroups = (A10000000000000000000008,);
+      name = Cardstock;
+      packageProductDependencies = (A1000000000000000000000F,A10000000000000000000016,A10000000000000000000019,);
+      productName = Cardstock;
+      productReference = A10000000000000000000009;
+      productType = "com.apple.product-type.application";
+    };
+    A10000000000000000000006 = {
+      isa = XCBuildConfiguration;
+      buildSettings = {
+        CLANG_ENABLE_MODULES = YES;
+        DEBUG_INFORMATION_FORMAT = dwarf;
+        ENABLE_TESTABILITY = YES;
+        ONLY_ACTIVE_ARCH = YES;
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+        SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+      };
+      name = Debug;
+    };
+    A10000000000000000000007 = {
+      isa = XCBuildConfiguration;
+      buildSettings = { CLANG_ENABLE_MODULES = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; SWIFT_COMPILATION_MODE = wholemodule; };
+      name = Release;
+    };
+    A10000000000000000000008 = { isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+    A10000000000000000000009 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Cardstock.app; sourceTree = BUILT_PRODUCTS_DIR; };
+    A1000000000000000000000A = {
+      isa = XCConfigurationList;
+      buildConfigurations = (A10000000000000000000010,A10000000000000000000011);
+      defaultConfigurationIsVisible = 0;
+      defaultConfigurationName = Release;
+    };
+    A1000000000000000000000B = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B20000000000000000000002,B10000000000000000000015,B10000000000000000000016,); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000000C = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000014,A10000000000000000000017,A1000000000000000000001A,); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000000D = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000000E = { isa = XCLocalSwiftPackageReference; relativePath = Kit; };
+    A1000000000000000000000F = { isa = XCSwiftPackageProductDependency; package = A1000000000000000000000E; productName = CardKit; };
+    A10000000000000000000010 = { isa = XCBuildConfiguration; baseConfigurationReference = A10000000000000000000012; buildSettings = {}; name = Debug; };
+    A10000000000000000000011 = { isa = XCBuildConfiguration; baseConfigurationReference = A10000000000000000000012; buildSettings = {}; name = Release; };
+    A10000000000000000000012 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Cardstock.xcconfig; sourceTree = "<group>"; };
+    A10000000000000000000013 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Cardstock.entitlements; sourceTree = "<group>"; };
+    A10000000000000000000014 = { isa = PBXBuildFile; productRef = A1000000000000000000000F; };
+    A10000000000000000000015 = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/mgriebling/SwiftMath.git"; requirement = { kind = revision; revision = c4e9bd8c572266dfde749673e0119548ff25face; }; };
+    A10000000000000000000016 = { isa = XCSwiftPackageProductDependency; package = A10000000000000000000015; productName = SwiftMath; };
+    A10000000000000000000017 = { isa = PBXBuildFile; productRef = A10000000000000000000016; };
+    A10000000000000000000018 = { isa = XCLocalSwiftPackageReference; relativePath = VoiceKit; };
+    A10000000000000000000019 = { isa = XCSwiftPackageProductDependency; package = A10000000000000000000018; productName = VoiceKit; };
+    A1000000000000000000001A = { isa = PBXBuildFile; productRef = A10000000000000000000019; };
+    B10000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Shared.xcconfig"; sourceTree = "<group>"; };
+    B10000000000000000000002 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Extensions.xcconfig"; sourceTree = "<group>"; };
+    B10000000000000000000003 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Cardstock-Info.plist"; sourceTree = "<group>"; };
+    B10000000000000000000004 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Extensions.entitlements"; sourceTree = "<group>"; };
+    B20000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/GroupContainer.swift"; sourceTree = "<group>"; };
+    B20000000000000000000002 = { isa = PBXBuildFile; fileRef = B20000000000000000000001; };
+    B20000000000000000000003 = { isa = PBXBuildFile; fileRef = B20000000000000000000001; };
+    B20000000000000000000004 = { isa = PBXBuildFile; fileRef = B20000000000000000000001; };
+    B10000000000000000000005 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/WidgetSnapshot.swift"; sourceTree = "<group>"; };
+    B10000000000000000000006 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/SharedDraft.swift"; sourceTree = "<group>"; };
+    B10000000000000000000007 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Widgets/ReviewWidget.swift"; sourceTree = "<group>"; };
+    B10000000000000000000008 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShareExtension/ShareViewController.swift"; sourceTree = "<group>"; };
+    B10000000000000000000009 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShareExtension/ShareInput.swift"; sourceTree = "<group>"; };
+    B10000000000000000000010 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widgets/Info.plist"; sourceTree = "<group>"; };
+    B10000000000000000000011 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ShareExtension/Info.plist"; sourceTree = "<group>"; };
+    B10000000000000000000015 = { isa = PBXBuildFile; fileRef = B10000000000000000000005; };
+    B10000000000000000000016 = { isa = PBXBuildFile; fileRef = B10000000000000000000006; };
+    B10000000000000000000100 = { isa = PBXNativeTarget; buildConfigurationList = B10000000000000000000101; buildPhases = (B10000000000000000000104,B10000000000000000000105,B10000000000000000000106,); buildRules = (); dependencies = (); name = CardstockWidgets; productName = CardstockWidgets; productReference = B10000000000000000000107; productType = "com.apple.product-type.app-extension"; };
+    B10000000000000000000101 = { isa = XCConfigurationList; buildConfigurations = (B10000000000000000000102,B10000000000000000000103,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+    B10000000000000000000102 = { isa = XCBuildConfiguration; baseConfigurationReference = B10000000000000000000002; buildSettings = { INFOPLIST_FILE = Widgets/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = "$(CARDSTOCK_BUNDLE_ID).Widgets"; }; name = Debug; };
+    B10000000000000000000103 = { isa = XCBuildConfiguration; baseConfigurationReference = B10000000000000000000002; buildSettings = { INFOPLIST_FILE = Widgets/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = "$(CARDSTOCK_BUNDLE_ID).Widgets"; }; name = Release; };
+    B10000000000000000000115 = { isa = PBXBuildFile; fileRef = B10000000000000000000005; };
+    B10000000000000000000116 = { isa = PBXBuildFile; fileRef = B10000000000000000000007; };
+    B10000000000000000000104 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B20000000000000000000003,B10000000000000000000115,B10000000000000000000116,); runOnlyForDeploymentPostprocessing = 0; };
+    B10000000000000000000105 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    B10000000000000000000106 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    B10000000000000000000107 = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CardstockWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+    B10000000000000000000108 = { isa = PBXContainerItemProxy; containerPortal = A10000000000000000000001; proxyType = 1; remoteGlobalIDString = B10000000000000000000100; remoteInfo = CardstockWidgets; };
+    B10000000000000000000109 = { isa = PBXTargetDependency; target = B10000000000000000000100; targetProxy = B10000000000000000000108; };
+    B10000000000000000000110 = { isa = PBXBuildFile; fileRef = B10000000000000000000107; settings = { ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
+    B10000000000000000000200 = { isa = PBXNativeTarget; buildConfigurationList = B10000000000000000000201; buildPhases = (B10000000000000000000204,B10000000000000000000205,B10000000000000000000206,); buildRules = (); dependencies = (); name = CardstockShare; productName = CardstockShare; productReference = B10000000000000000000207; productType = "com.apple.product-type.app-extension"; };
+    B10000000000000000000201 = { isa = XCConfigurationList; buildConfigurations = (B10000000000000000000202,B10000000000000000000203,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+    B10000000000000000000202 = { isa = XCBuildConfiguration; baseConfigurationReference = B10000000000000000000002; buildSettings = { INFOPLIST_FILE = ShareExtension/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = "$(CARDSTOCK_BUNDLE_ID).Share"; }; name = Debug; };
+    B10000000000000000000203 = { isa = XCBuildConfiguration; baseConfigurationReference = B10000000000000000000002; buildSettings = { INFOPLIST_FILE = ShareExtension/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = "$(CARDSTOCK_BUNDLE_ID).Share"; }; name = Release; };
+    B10000000000000000000215 = { isa = PBXBuildFile; fileRef = B10000000000000000000006; };
+    B10000000000000000000216 = { isa = PBXBuildFile; fileRef = B10000000000000000000008; };
+    B10000000000000000000217 = { isa = PBXBuildFile; fileRef = B10000000000000000000009; };
+    B10000000000000000000204 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B20000000000000000000004,B10000000000000000000215,B10000000000000000000216,B10000000000000000000217,); runOnlyForDeploymentPostprocessing = 0; };
+    B10000000000000000000205 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    B10000000000000000000206 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    B10000000000000000000207 = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CardstockShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+    B10000000000000000000208 = { isa = PBXContainerItemProxy; containerPortal = A10000000000000000000001; proxyType = 1; remoteGlobalIDString = B10000000000000000000200; remoteInfo = CardstockShare; };
+    B10000000000000000000209 = { isa = PBXTargetDependency; target = B10000000000000000000200; targetProxy = B10000000000000000000208; };
+    B10000000000000000000210 = { isa = PBXBuildFile; fileRef = B10000000000000000000207; settings = { ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
+    B10000000000000000000012 = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (B10000000000000000000110,B10000000000000000000210,); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+    B10000000000000000000013 = { isa = PBXGroup; children = (B10000000000000000000001,B10000000000000000000002,B10000000000000000000003,B10000000000000000000004,B10000000000000000000005,B10000000000000000000006,B10000000000000000000007,B10000000000000000000008,B10000000000000000000009,B10000000000000000000010,B10000000000000000000011,B20000000000000000000001,); name = Extensions; sourceTree = "<group>"; };
+  };
+  rootObject = A10000000000000000000001;
+}
