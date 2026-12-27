@@ -1,14 +1,16 @@
 import CardKit
 import SwiftUI
 
-struct QuizResponses: View {
+struct StudyResponses: View {
     @State private var choicesHeight: CGFloat = 0
     let choices: [String]
     let verdict: StudyVerdict?
     let anchored: Bool
     let showingPanel: Bool
+    let checking: Bool
+    let retry: () -> Void
     let choose: (String) -> Void
-    let advance: () -> Void
+    let advance: (Grade?) -> Void
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -17,9 +19,8 @@ struct QuizResponses: View {
                     Color.clear.frame(height: choicesHeight)
                 } else {
                     VStack(spacing: 17) {
-                        AnswerFeedbackBody(verdict: verdict)
-                        StudyPrimaryButton(title: "Continue", theme: verdict.theme, action: advance)
-                            .keyboardShortcut(.space, modifiers: [])
+                        StudyResultDetails(verdict: verdict, checking: checking, retry: retry, advance: advance)
+                        StudyResultActions(verdict: verdict, advance: advance)
                     }
                     .padding(20)
                     .glassEffect(.regular, in: .rect(cornerRadius: 30))
@@ -116,7 +117,7 @@ struct StudyVerdict: Identifiable {
         self.theme = theme
         let authored = session.problem == nil ? card.explanation(forAnswer: solution) : nil
         solutionExplanation = session.problem?.explanation ?? authored
-        let reason = outcome == .missed ? card.explanation(forAnswer: selected) : nil
+        let reason = outcome == .missed && session.problem == nil ? card.explanation(forAnswer: selected) : nil
         if let assessment, session.problem == nil, !selected.isEmpty,
             assessment.source != .direct || outcome != .correct
         {
@@ -151,20 +152,15 @@ struct StudyVerdict: Identifiable {
             GeometryReader { area in
                 VStack(spacing: gap) {
                     ScrollView {
-                        VStack(spacing: 12) {
-                            AnswerFeedbackBody(verdict: verdict)
-                            if let assessment = verdict.assessment {
-                                gradingOptions(assessment)
+                        StudyResultDetails(verdict: verdict, checking: checking, retry: retry, advance: advance)
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.height
+                            } action: {
+                                feedbackHeight = $0
                             }
-                        }
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.size.height
-                        } action: {
-                            feedbackHeight = $0
-                        }
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    actions
+                    StudyResultActions(verdict: verdict, advance: advance)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.size.height
                         } action: {
@@ -185,40 +181,65 @@ struct StudyVerdict: Identifiable {
             .presentationBackgroundInteraction(.enabled)
             .interactiveDismissDisabled()
         }
+    }
+#endif
 
-        @ViewBuilder private var actions: some View {
-            if verdict.selfGraded {
-                ConfirmationButtons(
-                    secondary: "Missed", primary: "Got It", theme: verdict.theme,
-                    alternate: { advance(.again) }, confirm: { advance(.good) })
-            } else {
-                StudyPrimaryButton(title: "Continue", theme: verdict.theme) {
-                    advance(verdict.assessment == nil ? nil : verdict.correct ? .good : .again)
-                }
-                .keyboardShortcut(.space, modifiers: [])
+private struct StudyResultActions: View {
+    let verdict: StudyVerdict
+    let advance: (Grade?) -> Void
+
+    var body: some View {
+        if verdict.selfGraded {
+            ConfirmationButtons(
+                secondary: "Missed", primary: "Got It", theme: verdict.theme,
+                alternate: { advance(.again) }, confirm: { advance(.good) })
+        } else {
+            StudyPrimaryButton(title: "Continue", theme: verdict.theme) {
+                advance(verdict.assessment == nil ? nil : verdict.correct ? .good : .again)
             }
+            #if os(macOS)
+                .keyboardShortcut(verdict.assessment == nil ? .space : .return, modifiers: [])
+            #else
+                .keyboardShortcut(.space, modifiers: [])
+            #endif
         }
+    }
+}
 
-        @ViewBuilder private func gradingOptions(_ assessment: WrittenAssessment) -> some View {
-            if !verdict.selected.isEmpty {
-                HStack {
-                    Text(assessment.source.rawValue).font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    if !verdict.selfGraded {
-                        Button(verdict.correct ? "Mark Missed" : "Mark Correct") {
-                            advance(verdict.correct ? .again : .good)
-                        }
-                    } else if assessment.canRetry {
-                        if checking { ProgressView().controlSize(.small) } else { Button("Retry Check", action: retry) }
-                    }
-                }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.borderless)
-                .padding(.horizontal, 5)
+private struct StudyResultDetails: View {
+    let verdict: StudyVerdict
+    let checking: Bool
+    let retry: () -> Void
+    let advance: (Grade?) -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            AnswerFeedbackBody(verdict: verdict)
+            if let assessment = verdict.assessment {
+                gradingOptions(assessment)
             }
         }
     }
-#endif
+
+    @ViewBuilder private func gradingOptions(_ assessment: WrittenAssessment) -> some View {
+        if !verdict.selected.isEmpty {
+            HStack {
+                Text(assessment.source.rawValue).font(.caption).foregroundStyle(.primary.opacity(0.76))
+                Spacer()
+                if !verdict.selfGraded {
+                    Button(verdict.correct ? "Mark Missed" : "Mark Correct") {
+                        advance(verdict.correct ? .again : .good)
+                    }
+                } else if assessment.canRetry {
+                    if checking { ProgressView().controlSize(.small) } else { Button("Retry Check", action: retry) }
+                }
+            }
+            .font(.subheadline.weight(.medium))
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 5)
+        }
+    }
+}
 
 private struct AnswerFeedbackBody: View {
     @AccessibilityFocusState private var announcing: Bool
@@ -284,24 +305,5 @@ private struct AnswerFeedbackBody: View {
         }
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)
-    }
-}
-
-struct StudyPrimaryButton: View {
-    @Environment(\.colorScheme) private var scheme
-    let title: LocalizedStringKey
-    let theme: Theme
-    let action: () -> Void
-
-    var body: some View {
-        let dark = scheme == .dark
-        Button(action: action) {
-            Text(title).font(.headline)
-                .foregroundStyle(dark ? theme.ink : .white)
-                .frame(maxWidth: .infinity, minHeight: 30)
-        }
-        .buttonStyle(.glassProminent).buttonBorderShape(.capsule)
-        .tint(dark ? theme.paper : theme.accent.mix(with: theme.ink, by: 0.52))
-        .controlSize(.extraLarge)
     }
 }

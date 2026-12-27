@@ -12,7 +12,7 @@ func draw(_ s: Int, mac: Bool) throws -> String {
     let space = CGColorSpace(name: CGColorSpace.sRGB)!
     let g = CGContext(
         data: nil, width: s, height: s, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        bitmapInfo: (mac ? CGImageAlphaInfo.premultipliedLast : .noneSkipLast).rawValue)!
     g.scaleBy(x: CGFloat(s) / 1024, y: CGFloat(s) / 1024)
     func gradient(_ rect: CGRect, _ radius: CGFloat, _ a: Int, _ b: Int, shadow: Bool = true) {
         let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)

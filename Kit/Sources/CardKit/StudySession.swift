@@ -60,7 +60,8 @@ public struct StudyInteraction: Equatable, Sendable {
     public private(set) var mode: StudyMode
     public let deckID: String?
     public let category: String?
-    public private(set) var items: [StudyItem]
+    public private(set) var items = [StudyItem]()
+    public private(set) var limitedByChoices = false
     public private(set) var index = 0
     public private(set) var revealed = false
     public private(set) var choices = [String]()
@@ -86,12 +87,21 @@ public struct StudyInteraction: Equatable, Sendable {
         library: Library, mode: StudyMode, deckID: String?, filter: CardFilter = .all, category: String? = nil,
         search: String = ""
     ) throws {
+        let poolSize = mode == .review ? 100 : 50
         let pool = try library.items(
             deckID: deckID, filter: filter, search: search,
-            category: category, limit: mode == .review ? 100 : 50, random: mode != .review, readyOnly: mode == .review)
+            category: category, limit: poolSize, random: mode != .review, readyOnly: mode == .review)
         try self.init(
             library: library, mode: mode, deckID: deckID, category: category,
-            queue: Array(pool.prefix(mode.scored ? 10 : pool.count)))
+            queue: pool, limit: mode.scored ? 10 : pool.count,
+            moreQuizItems: {
+                // Sparse decks can have authored choices outside the first draw.
+                // Leave explicit selections and timed tests strictly scoped.
+                guard pool.count == poolSize else { return [] }
+                return try library.items(
+                    deckID: deckID, filter: filter, search: search, category: category,
+                    limit: poolSize, random: true, excluding: pool.map(\.id), withQuizContent: true)
+            })
     }
 
     public convenience init(library: Library, missedIn report: ProgressReport) throws {
@@ -111,7 +121,7 @@ public struct StudyInteraction: Equatable, Sendable {
         guard queue.allSatisfy({ deckID == nil || $0.card.deckID == deckID }) else {
             throw LibraryError("Select cards from this deck.")
         }
-        var options: [String: [String]] = [:]
+        var options: [String: QuizPrompt] = [:]
         if comparePair {
             let backs = queue.map(\.card.back)
             guard queue.count == 2, mode == .quiz, Set(backs.map(QuizChoices.key)).count == 2,
@@ -119,7 +129,7 @@ public struct StudyInteraction: Equatable, Sendable {
             else {
                 throw LibraryError("Choose two cards with different text answers.")
             }
-            for id in ids { options[id] = backs }
+            for id in ids { options[id] = QuizPrompt(choices: backs, problem: nil) }
         }
         try self.init(
             library: library, mode: mode, deckID: deckID, category: title,
@@ -139,7 +149,7 @@ public struct StudyInteraction: Equatable, Sendable {
         var types = TestQuestion.allCases.filter(test.types.contains)
         var rows = [StudyItem]()
         var modes: [String: StudyMode] = [:]
-        var options = [String: [String]]()
+        var options = [String: QuizPrompt]()
         // Round-robin across enabled types. Bound expensive distractor searches
         // for a large bank that has few eligible multiple-choice questions.
         var choiceBudget = max(40, test.count * 4)
@@ -158,10 +168,8 @@ public struct StudyInteraction: Equatable, Sendable {
                 let item = try library.item(id)
                 if type == .choice {
                     choiceBudget -= 1
-                    guard item.card.formula == nil else { continue }
-                    let answers = try library.choices(for: item.card)
-                    guard !answers.isEmpty else { continue }
-                    options[id] = answers
+                    guard let question = try QuizPrompt.make(for: item.card, in: library) else { continue }
+                    options[id] = question
                 } else {
                     guard !item.card.back.isEmpty else { continue }
                 }
@@ -180,24 +188,59 @@ public struct StudyInteraction: Equatable, Sendable {
         deadline = now.addingTimeInterval(Double(test.seconds))
     }
 
+    /// Keep generated values with their choices, including when a timed test
+    /// prepares a question ahead of time or the learner retries a mistake.
+    private struct QuizPrompt {
+        let choices: [String]
+        let problem: FormulaProblem?
+
+        static func make(for card: Flashcard, in library: Library) throws -> Self? {
+            let problem = try card.formula?.generate()
+            let choices = try problem?.quizChoices() ?? library.choices(for: card)
+            guard choices.count > 1 else { return nil }
+            return Self(choices: choices, problem: problem)
+        }
+    }
+
     private init(
-        library: Library, mode: StudyMode, deckID: String?, category: String?, queue: [StudyItem],
-        options: [String: [String]] = [:], modes: [String: StudyMode] = [:]
+        library: Library, mode: StudyMode, deckID: String?, category: String?, queue: [StudyItem], limit: Int? = nil,
+        options: [String: QuizPrompt] = [:], modes: [String: StudyMode] = [:],
+        moreQuizItems: () throws -> [StudyItem] = { [] }
     ) throws {
         self.library = library
         self.mode = mode
         self.deckID = deckID
         self.category = category
-        items = try library.spaced(queue)
-        for item in items {
-            var format = modes[item.id] ?? mode
-            if let formula = item.card.formula {
-                problems[item.id] = try formula.generate()
-                if format == .quiz { format = .write }
+        // Choose eligible prompts before capping the round. A card without a
+        // plausible alternative must never turn into a reveal-and-rate quiz.
+        let target = min(limit ?? queue.count, queue.count)
+        var prompts = [StudyItem]()
+        func addQuestions(from candidates: [StudyItem]) throws {
+            for item in candidates {
+                if prompts.count == target { break }
+                let format = modes[item.id] ?? mode
+                if format == .quiz {
+                    guard let quiz = try options[item.id] ?? QuizPrompt.make(for: item.card, in: library) else {
+                        continue
+                    }
+                    optionsByCard[item.id] = quiz.choices
+                    problems[item.id] = quiz.problem
+                } else {
+                    problems[item.id] = try item.card.formula?.generate()
+                }
+                prompts.append(item)
+                formats[item.id] = format
             }
-            formats[item.id] = format
-            if format == .quiz { optionsByCard[item.id] = try options[item.id] ?? library.choices(for: item.card) }
         }
+        try addQuestions(from: queue)
+        if prompts.count < target { try addQuestions(from: moreQuizItems()) }
+        limitedByChoices = prompts.count < target
+        if limitedByChoices && prompts.isEmpty {
+            throw LibraryError(
+                "No multiple-choice questions were found. Add an alternative to a short text answer in Quiz & Links, or try Practice or Write."
+            )
+        }
+        items = try library.spaced(prompts)
         prepare()
     }
 
@@ -237,7 +280,7 @@ public struct StudyInteraction: Equatable, Sendable {
     }
 
     public func reveal() {
-        guard mode != .write, choices.isEmpty, !expireIfNeeded(), current != nil, !revealed else { return }
+        guard !mode.scored, !expireIfNeeded(), current != nil, !revealed else { return }
         revealed = true
         interaction = StudyInteraction(.reveal)
     }
@@ -284,12 +327,14 @@ public struct StudyInteraction: Equatable, Sendable {
     }
 
     public func answer(_ option: String) throws {
-        guard !revealed, let current, choices.contains(option), !expireIfNeeded() else { return }
-        let success = current.card.back == option && !assisted
-        try library.recordAnswer(current.card, correct: success, context: context, response: option)
+        guard mode == .quiz, !revealed, let current, choices.contains(option), !expireIfNeeded() else { return }
+        let isCorrect = solution == option
+        let success = isCorrect && !assisted
+        try library.recordAnswer(
+            current.card, correct: success, context: context, response: problem == nil ? option : nil)
         selected = option
         revealed = true
-        confirmedAnswer(correct: current.card.back == option)
+        confirmedAnswer(correct: isCorrect)
         record(current, success: success)
     }
 
@@ -317,11 +362,11 @@ public struct StudyInteraction: Equatable, Sendable {
             try library.review(current.id, grade: grade, context: context)
             interaction = StudyInteraction(.rating(grade))
             record(current, success: grade != .again)
-        } else if mode.scored, choices.isEmpty {
+        } else if mode == .write {
             guard let grade else { throw LibraryError("Check your answer before continuing.") }
             let success = grade != .again && !assisted
             try library.recordAnswer(
-                current.card, correct: success, written: mode == .write, context: context,
+                current.card, correct: success, written: true, context: context,
                 response: problem == nil ? response : nil)
             confirmedAnswer(correct: grade != .again)
             record(current, success: success)
@@ -338,6 +383,7 @@ public struct StudyInteraction: Equatable, Sendable {
     public func retryMissed() {
         guard mode.scored, finished, !missed.isEmpty || !skipped.isEmpty else { return }
         items = (missed + skipped).shuffled()
+        limitedByChoices = false
         missed.removeAll()
         skipped.removeAll()
         attempted.removeAll()

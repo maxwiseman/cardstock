@@ -146,7 +146,93 @@ struct FormulaPracticeTests {
         }
     }
 
-    @Test func formulaCardPersistsAndGradesTheGeneratedQuestion() async throws {
+    @Test func quizChoicesKeepOneCorrectAnswerAfterRounding() throws {
+        for definition in [
+            example(0), example(0, unit: "m", absolute: 0.01),
+            example(-8, unit: "custom widgets", percent: 100),
+            example(2, "x / 3", unit: "m/s"), example(1e-140, unit: "V", percent: 1),
+            example(1.5e308, unit: "J", percent: 1), example(0, unit: "kg", absolute: 1e100),
+            example(0, absolute: 1.7e308),
+        ] {
+            let problem = try definition.generate()
+            let choices = problem.quizChoices()
+            #expect(choices.count == 4)
+            #expect(choices.filter { problem.accepts($0) } == [problem.answer])
+            let suffix = problem.unit.isEmpty ? "" : " \(problem.unit)"
+            let numbers = try choices.map { choice in
+                #expect(choice.hasSuffix(suffix))
+                return try #require(Double(choice.dropLast(suffix.count)))
+            }
+            #expect(numbers.allSatisfy { $0.isFinite })
+            #expect(Set(numbers).count == choices.count)
+        }
+        let impossible = try example(0, absolute: .greatestFiniteMagnitude).generate()
+        #expect(impossible.quizChoices().isEmpty)
+    }
+
+    @Test func quizGradesAndRetriesTheGeneratedProblem() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = try Library(url: folder.appending(path: "Formulas.sqlite"))
+        let deck = Deck(name: "Mechanics", icon: .formula)
+        try library.save(deck)
+        var card = Flashcard(deckID: deck.id, front: "Old sample", back: "999 m/s")
+        card.formula = FormulaDefinition(
+            prompt: "Distance is {{d}} m. Find the speed over two seconds.", expression: "d / 2",
+            variables: [.init(name: "d", minimum: 10, maximum: 100)], unit: "m/s", tolerancePercent: 5)
+        try library.save(card)
+        let quiz = try StudySession(library: library, mode: .quiz, deckID: deck.id)
+        let problem = try #require(quiz.problem)
+        let choices = quiz.choices
+        #expect(quiz.mode == .quiz)
+        #expect(quiz.prompt == problem.question)
+        #expect(quiz.solution == problem.answer)
+        #expect(choices.count == 4)
+        #expect(choices.filter { problem.accepts($0) } == [problem.answer])
+        #expect(!choices.contains(card.back))
+        let wrong = try #require(choices.first { !problem.accepts($0) })
+        try quiz.answer(wrong)
+        #expect(quiz.answerFeedback?.correct == false)
+        try quiz.advance()
+        #expect(quiz.finished && quiz.missed.map(\.id) == [card.id])
+        quiz.retryMissed()
+        #expect(quiz.problem == problem)
+        #expect(Set(quiz.choices) == Set(choices))
+        try quiz.answer(problem.answer)
+        #expect(quiz.answerFeedback?.correct == true)
+        try quiz.advance()
+        #expect(quiz.finished && quiz.correct == 1 && quiz.missed.isEmpty)
+        let report = try library.progress(deckID: deck.id, evidence: .quiz)
+        #expect(report.total.attempts == 2 && report.total.correct == 1)
+        #expect(try library.progress(deckID: deck.id, evidence: .written).total.attempts == 0)
+        #expect(try library.schedule(card.id) == nil)
+        #expect(try library.card(card.id) == card)
+    }
+
+    @Test func timedChoiceTestUsesTheGeneratedFormula() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let library = try Library(url: folder.appending(path: "Timed.sqlite"))
+        let deck = Deck(name: "Motion", icon: .formula)
+        try library.save(deck)
+        var card = Flashcard(deckID: deck.id, front: "Old sample", back: "Old answer")
+        card.formula = FormulaDefinition(
+            prompt: "A car travels at {{v}} m/s for five seconds. How far does it go?", expression: "v * 5",
+            variables: [.init(name: "v", minimum: 1, maximum: 40)], unit: "m")
+        try library.save(card)
+        let test = TimedTest(count: 1, seconds: 120, types: [.choice])
+        let session = try StudySession(library: library, deckID: deck.id, test: test)
+        let problem = try #require(session.problem)
+        #expect(session.mode == .quiz && session.deadline != nil)
+        #expect(session.choices.count == 4)
+        #expect(session.choices.filter { problem.accepts($0) } == [problem.answer])
+        try session.answer(problem.answer)
+        try session.advance()
+        #expect(session.finished && session.correct == 1)
+        #expect(try library.progress(deckID: deck.id, evidence: .quiz).total.correct == 1)
+    }
+
+    @Test func formulaCardPersistsAndGradesTheWrittenAnswer() async throws {
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let library = try Library(url: folder.appending(path: "Formulas.sqlite"))
@@ -157,7 +243,7 @@ struct FormulaPracticeTests {
         try library.save(card)
         #expect(try library.card(card.id) == card)
         #expect(try library.insights(in: deck.id).formulas == [card.id])
-        let session = try StudySession(library: library, mode: .quiz, deckID: deck.id)
+        let session = try StudySession(library: library, mode: .write, deckID: deck.id)
         #expect(session.mode == .write)
         #expect(session.solution == "20 m/s")
         await session.check("72 km/h", allowModel: false)

@@ -215,7 +215,8 @@ struct RootView: View {
                 Sidebar(model: model).navigationSplitViewColumnWidth(min: 185, ideal: 218, max: 300)
             } detail: {
                 Destination(page: model.current)
-                    .id(model.current)
+                    // Keep the deck toolbar alive across sidebar selections.
+                    .id(model.current.deckID == nil ? model.current : nil)
                     .onChange(of: model.page) { model.query = "" }
             }
             .dropDestination(for: URL.self) { urls, _ in

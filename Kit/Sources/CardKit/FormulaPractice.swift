@@ -168,6 +168,35 @@ public struct FormulaProblem: Sendable, Hashable, Codable {
     /// Maximum allowed error in the question's requested units.
     public let tolerance: Double
 
+    /// Check the text that will actually appear in the quiz. Rounding a
+    /// candidate can put it back inside the accepted interval.
+    func quizChoices() -> [String] {
+        let suffix = unit.isEmpty ? "" : " \(unit)"
+        guard value.isFinite, tolerance.isFinite, tolerance >= 0, answer.hasSuffix(suffix),
+            let shown = Double(answer.dropLast(suffix.count)), shown.isFinite, accepts(answer)
+        else { return [] }
+        let compact = formulaNumber(value, compact: true) + suffix == answer
+        let whole = shown.rounded() == shown && !(shown == 0 && tolerance > 0 && tolerance < 1)
+        let step = max(tolerance, abs(shown) / 10, whole ? 1 : shown.ulp * 16)
+        var options = [answer]
+        var seen: Set<Double> = [shown]
+        let offsets = [-5.0, -4, -3, -2, -1.25, 1.25, 2, 3, 4, 5].shuffled() + [-1.05, 1.05, -1.01, 1.01]
+        var candidates = offsets.map { shown.addingProduct($0, step) }
+        // Prefer plausible same-sign answers, retaining a fallback for large tolerances.
+        if shown != 0 { candidates.sort { $0.sign == shown.sign && $1.sign != shown.sign } }
+        for candidate in candidates {
+            guard candidate.isFinite else { continue }
+            let number = formulaNumber(whole ? candidate.rounded() : candidate, compact: compact)
+            let option = number + suffix
+            guard let parsed = Double(number), parsed.isFinite, seen.insert(parsed).inserted,
+                !accepts(option)
+            else { continue }
+            options.append(option)
+            if options.count == 4 { break }
+        }
+        return options.count > 1 ? options.shuffled() : []
+    }
+
     public func accepts(_ text: String) -> Bool {
         guard text.utf8.count <= 128 else { return false }
         let input = text.clean.replacingOccurrences(of: "−", with: "-")

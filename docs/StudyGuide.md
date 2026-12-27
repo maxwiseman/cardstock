@@ -18,7 +18,7 @@ Make a deck for the unit. In **Deck Options → Edit Deck**, pick a cover color 
 
 On iPhone, the **Library** and **Progress** tabs each remember where you left off. The search button at the bottom right finds decks, prompts, answers, categories, and tags. Inside a deck, switch between **This Deck** and **All Decks**. Tap **Study** above the matches for a filtered round. Close search to return to the previous tab. On Mac, use the toolbar search field.
 
-**Progress** compares decks. On iPhone, tap a deck in that report to see its category breakdown for the same mode and period. Opening a deck directly from the library starts on **Cards**. Switch to **Deck Stats** on iPhone or **Progress** on Mac to see its categories. A new report starts with your most recent scored activity. Choose **Reviews**, **Quizzes** or **Written**, then select a time window. The denominator counts attempts, so retrying a question affects the score. A dash means there is no evidence yet. A card moves its previous results when you change its category.
+**Progress** compares decks. On iPhone, tap a deck in that report to see its category breakdown for the same mode and period. Opening a deck directly from the library starts on **Cards**. Switch to **Deck Stats** on iPhone or **Progress** on Mac to see its categories. A new report starts with your most recent scored activity. Choose **Reviews**, **Quizzes** or **Written**, then select a time window. Each attempt counts toward the score, including retries. The card count shows how many different cards you answered in that mode and period. A dash means there is no evidence yet. A card moves its previous results when you change its category.
 
 Tap a category to see its cards, or use the play menu on that row to study just that group. **Practice Misses** limits the session to cards whose latest attempt in that period was wrong. On Mac, double-click a row to edit. On iPhone, tap the row.
 
@@ -28,7 +28,7 @@ Tap a category to see its cards, or use the play menu on that row to study just 
 | --- | --- |
 | Review | Scheduled cards first, then unseen cards. Again, Hard, Good and Easy update the due date. Hard, Good and Easy count as recall. |
 | Practice | Free recall, with no recorded score or schedule change. |
-| Quiz | Answer a choice or reveal and self-check. A selection records the result immediately. Retry missed questions at the end. |
+| Quiz | Choose from two to four answers. A selection records the result immediately. Retry missed questions at the end. |
 | Write | Enter a definition, translation, missing phrase or calculated answer. Read the suggestion, then confirm or override it. Only your confirmed result counts. |
 
 <p>
@@ -37,15 +37,15 @@ Tap a category to see its cards, or use the play menu on that row to study just 
   <img src="QuizDark.jpg" width="235" alt="A correctly answered question in dark mode with the Continue button at the bottom">
 </p>
 
-On iPhone, the deck color fills the screen in every study mode. Each segment under the title represents a question. An intermediate shade marks the current question, and the segment fills when you reveal or answer it. In Quiz, [press a choice](QuizPressed.jpg) to see it brighten and lift. With large text or long options, scroll to see all the choices.
+On Mac and iPhone, the deck color and illustration fill the study area in every mode. Each segment under the title represents a question. An intermediate shade marks the current question, and the segment fills when you reveal or answer it. In Quiz, [press a choice](QuizPressed.jpg) to see it brighten and lift. With large text or long options, scroll to see all the choices.
 
-After you answer, the feedback sheet shows the correct answer once. After a miss, it also shows **Your answer**. When the author included explanations, you’ll see the reasoning for each of those answers. The other choices disappear. Read at your own pace and tap **Continue** when you’re ready.
+After you answer, a panel on Mac or a sheet on iPhone shows the correct answer. After a miss, it also shows **Your answer**. When the author included explanations, you’ll see the reasoning for each of those answers. The other choices disappear. Read at your own pace and tap **Continue** when you’re ready.
 
 On iPhone, **Library → More → Settings → Answer Haptics** controls feedback across study modes. Revealing a card gives a soft tap. Rating a review gives a firmer tap for Again and a lighter tap for Easy. Write has separate taps for submitting and skipping. Right and wrong answers feel different as soon as the grade appears. Continue accepts the grade quietly. If you override a suggestion or grade yourself, you feel the result you chose.
 
 Using a hint still puts the card in the retry list, even when you get it right. Reduce Transparency gives quiz choices a solid fill.
 
-In **Write** on iPhone, tap the answer field to bring up the keyboard. Use the arrow in the field or the keyboard’s checkmark to submit. You can also dismiss the keyboard and tap **Check**. **Skip** sets the question aside without recording a grade. At the end you can retry skipped questions along with any misses. For a self-check, open **Study Options → Show Answer**. On Mac, use the **Show Answer** button beside **Check Answer**.
+In **Write** on iPhone, tap the answer field to bring up the keyboard. Use the arrow in the field or the keyboard’s checkmark to submit. You can also dismiss the keyboard and tap **Check**. **Skip** sets the question aside without recording a grade. At the end you can retry skipped questions along with any misses. For a self-check, open **Study Options → Show Answer**. On Mac, press Return to check a written answer and again to accept the suggested grade. Use **Show Answer** for a self-check or **Study Options → Skip Question** to come back to it later.
 
 <p>
   <img src="Write.jpg" width="235" alt="Write with an empty answer field above Skip and Check">
@@ -53,7 +53,7 @@ In **Write** on iPhone, tap the answer field to bring up the keyboard. Use the a
   <img src="WriteResult.jpg" width="235" alt="Written feedback with a short explanation, Mark Missed and Continue">
 </p>
 
-On iPhone, **Write** uses the same feedback sheet as **Quiz** for text answers in portrait. **Continue** accepts the suggested grade. **Mark Correct** or **Mark Missed** overrides it and advances to the next question. If the checker needs your judgment, compare your response with the reference and tap **Missed** or **Got It**. Answers with pictures or audio appear on the page so you can see or play them while grading.
+**Write** and **Quiz** share the same feedback layout for text answers on Mac and in portrait on iPhone. **Continue** accepts the suggested grade. **Mark Correct** or **Mark Missed** overrides it and advances to the next question. If the checker needs your judgment, compare your response with the reference and tap **Missed** or **Got It**. Answers with pictures or audio appear on the page so you can see or play them while grading.
 
 Only Review changes due dates. A new card is ready to study and shows a dash in the Due column until it has a schedule. Normal sessions include up to 100 review cards, 50 practice cards or 10 quiz or written prompts.
 
@@ -106,11 +106,11 @@ Use **Preview** to check your work while editing a card. **Cancel** asks before 
 
 **Quiz & Links**. Add up to 12 plausible wrong answers. Expand **Why it’s correct** underneath the answer or **Why it’s incorrect** underneath a specific alternative. Each optional explanation can include LaTeX and up to 2,000 characters. A useful explanation names the misconception. For example, if someone picks leading when asked about kerning, explain that leading sets the distance between lines while kerning adjusts a pair of letters. The correct explanation is also visible after you reveal a card’s back.
 
-Quizzes take up to three of these first, then compatible links, then similar answers. A related card can supply a distractor and is spaced apart during review. Links work both ways. Grading one card leaves its neighbors' schedules untouched.
+Quizzes use up to three authored alternatives first, then compatible links, then similar answers from the same category. If a card has no suitable choices, Cardstock looks for another question and may offer a shorter quiz. To include a short text answer, add at least one distinct alternative here. Use **Practice** or **Write** for answers longer than 300 characters or answers that rely on pictures or audio. A related card can supply a distractor and is spaced apart during review. Links work both ways. Grading one card leaves its neighbors' schedules untouched.
 
 **Image Occlusion**. Open **Deck Options → More Card Types**. Choose a picture or try the example triangle. Draw a rectangle over each label and repeat. Optionally enter a text answer to enable grading and quiz choices. Drag inside to move a mask or drag its lower-right corner to resize. Preview checks the selected card. Create saves one card per region, up to 20, sharing the original picture. During study, the answer highlights the hidden region.
 
-**Randomized Formula**. In **More Card Types**, choose a template or start from an example and change the variable names, bounds and steps. The calculation uses plain arithmetic. For average speed, put `A car travels {{d}} m in {{t}} s. Find its average speed.` on the front and `d/t` in Calculation. Choose `m/s` and a tolerance. With a 20 m/s result, 72 km/h is also correct. Include a unit when requested. Unrecognized unit labels require an exact match. Each new session generates a problem. Retrying a miss keeps the same numbers.
+**Randomized Formula**. In **More Card Types**, choose a template or start from an example and change the variable names, bounds and steps. The calculation uses plain arithmetic. For average speed, put `A car travels {{d}} m in {{t}} s. Find its average speed.` on the front and `d/t` in Calculation. Choose `m/s` and a tolerance. With a 20 m/s result, 72 km/h is also correct. Include a unit when requested. Unrecognized unit labels require an exact match. Each new session generates a problem. In **Quiz**, Cardstock creates alternatives in the requested units and checks that each one falls outside the allowed tolerance. In **Write**, enter the result yourself. Retrying a miss keeps the same numbers.
 
 **LaTeX**. For fixed equations, type `\(F = ma\)` inline or `\[K=\frac{1}{2}mv^2\]` for a display equation. Dollar delimiters and Anki's math tags also work. [SwiftMath](https://github.com/mgriebling/SwiftMath) renders supported expressions offline. Unsupported syntax remains editable as source. For numerical grading and unit conversion, use Randomized Formula.
 

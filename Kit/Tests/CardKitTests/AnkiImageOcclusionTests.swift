@@ -52,7 +52,10 @@ struct AnkiImageOcclusionTests {
             try StudySession(
                 library: library, mode: .quiz, deckID: deck.id, ids: [basic.id, left.id], comparePair: true)
         }
-        for mode in [StudyMode.review, .quiz, .write] {
+        #expect(throws: LibraryError.self) {
+            try StudySession(library: library, mode: .quiz, deckID: deck.id, ids: [left.id])
+        }
+        for mode in [StudyMode.review, .write] {
             let session = try StudySession(library: library, mode: mode, deckID: deck.id, ids: [left.id])
             #expect(session.current?.card.occlusion == left.occlusion)
             #expect(session.current?.card.backImage == image)
@@ -68,9 +71,18 @@ struct AnkiImageOcclusionTests {
             #expect(session.finished)
         }
         let label = try #require(left.occlusion)
-        let edited = try library.updateDiagram(
+        var edited = try library.updateDiagram(
             left, label: DiagramLabel(mask: label, answer: "Red"), prompt: left.front, category: left.category)
         #expect(QuizChoices.canUse(edited))
+        edited.distractors = ["Blue", "Green", "Purple"]
+        try library.save(edited)
+        let quiz = try StudySession(library: library, mode: .quiz, deckID: deck.id, ids: [left.id, right.id])
+        #expect(quiz.items.map(\.id) == [left.id])
+        #expect(quiz.current?.card.occlusion == label)
+        #expect(Set(quiz.choices) == ["Red", "Blue", "Green", "Purple"])
+        try quiz.answer("Red")
+        try quiz.advance()
+        #expect(quiz.finished && quiz.correct == 1)
         #expect(try library.card(right.id).back.isEmpty)
     }
 

@@ -48,9 +48,23 @@ extension DeckIcon {
     }
 }
 
+private extension EnvironmentValues {
+    @Entry var stackPressed = false
+}
+
+/// Apply feedback only to the artwork. A plain button dims each layer
+/// independently, letting the cards underneath show through the front.
+struct DeckStackButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.environment(\.stackPressed, configuration.isPressed)
+    }
+}
+
 struct DeckStack: View {
+    static let aspect: CGFloat = 1.51
     let summary: DeckSummary
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.stackPressed) private var pressed
     @State private var hovered = false
     @State private var preview = 0
 
@@ -118,8 +132,10 @@ struct DeckStack: View {
             .frame(width: w, height: h)
             .offset(y: lift)
         }
-        .aspectRatio(1.51, contentMode: .fit)
+        .aspectRatio(Self.aspect, contentMode: .fit)
         .animation(.spring(duration: 0.29, bounce: 0.1), value: hovered)
+        .scaleEffect(pressed ? 0.965 : 1)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: pressed)
         .onHover { inside in hovered = inside }
         .task(id: hovered) {
             guard hovered && !reduceMotion && summary.previews.count > 1 else {

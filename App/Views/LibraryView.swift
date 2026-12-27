@@ -234,7 +234,7 @@ struct LibraryView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(DeckStackButtonStyle())
         .padding(.vertical, grid ? 0 : 13)
         .contextMenu { DeckActions(summary: summary) }
         .accessibilityElement(children: .combine)

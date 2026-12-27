@@ -276,7 +276,7 @@ extension Library {
     public func items(
         deckID: String? = nil, filter: CardFilter = .all, search: String = "", category: String? = nil,
         limit: Int = 100, offset: Int = 0, random: Bool = false, excluding: [String] = [],
-        readyOnly: Bool = false, now: Date = .now
+        readyOnly: Bool = false, now: Date = .now, withQuizContent: Bool = false
     ) throws -> [StudyItem] {
         var predicates = ["c.kind='card'", "c.deleted=0", "d.deleted=0"]
         var args: [Value] = []
@@ -296,6 +296,15 @@ extension Library {
         if let category {
             predicates.append("coalesce(json_extract(CAST(c.payload AS TEXT),'$.category'),'')=?")
             args.append(.text(category))
+        }
+        if withQuizContent {
+            // Limit the second draw to cards that supply their own choices.
+            // All scope filters apply before the random sample is taken.
+            predicates.append(
+                """
+                (json_array_length(CAST(c.payload AS TEXT),'$.distractors') > 0
+                 OR json_type(CAST(c.payload AS TEXT),'$.formula') = 'object')
+                """)
         }
         let query = search.clean
         if !query.isEmpty {

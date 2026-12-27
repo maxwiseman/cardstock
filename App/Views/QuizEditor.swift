@@ -103,7 +103,7 @@ struct QuizEditor: View {
             }
             Text("Alternative answers").font(.headline)
             Text(
-                "Add plausible wrong answers. Quizzes use up to three of these first, then try related cards and similar answers in the same category."
+                "Quiz needs at least one plausible wrong answer. It uses up to three of yours first, then tries related cards and similar answers in the same category."
             )
             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             ForEach(Array(draft.alternatives.enumerated()), id: \.element.id) { index, row in

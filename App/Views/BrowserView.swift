@@ -29,11 +29,43 @@ struct BrowserView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let summary, total > 0 {
-                if progress { dashboard(summary) } else { cardList }
-            } else {
-                cardList
-            }
+            #if os(macOS)
+                if let summary {
+                    // Keep both views mounted to preserve scroll positions and avoid
+                    // reloading the library and rebuilding the table on every switch.
+                    ZStack {
+                        if total > 0 {
+                            dashboard(summary)
+                                .id(page)
+                                .opacity(progress ? 1 : 0)
+                                .disabled(!progress)
+                                .allowsHitTesting(progress)
+                                .accessibilityHidden(!progress)
+                        }
+                        cardList
+                            .opacity(progress ? 0 : 1)
+                            .disabled(progress)
+                            .allowsHitTesting(!progress)
+                            .accessibilityHidden(progress)
+                    }
+                    .transaction(value: progress) { $0.animation = nil }
+                    .onChange(of: page) {
+                        progress = false
+                        filter = .all
+                        search = ""
+                        category = nil
+                        shown = 100
+                        load()
+                    }
+                    .onChange(of: total) { if total == 0 { progress = false } }
+                    .background { MacDeckBackground(theme: summary.deck.theme) }
+                    .toolbar(removing: .title)
+                } else {
+                    cardList
+                }
+            #else
+                if let summary, total > 0, progress { dashboard(summary) } else { cardList }
+            #endif
         }
 
         #if DEBUG
@@ -45,6 +77,12 @@ struct BrowserView: View {
             }
         #endif
         #if os(macOS)
+            // Both tabs share one toolbar, independent of the active scroll view.
+            .toolbarBackgroundVisibility(summary == nil ? .visible : .hidden, for: .windowToolbar)
+            .searchable(text: $search, prompt: "Search cards and tags")
+            .onChange(of: search) {
+                if !search.isEmpty { progress = false }
+            }
             .navigationTitle(title)
             .navigationSubtitle(model.windowSubtitle("\(total) \(total == 1 ? "card" : "cards")"))
         #else
@@ -62,15 +100,14 @@ struct BrowserView: View {
                 #else
                     if total > 0 {
                         ToolbarItem(placement: .principal) {
-                            Picker("Deck view", selection: $progress) {
-                                Text("Cards").tag(false).help("Browse cards in this deck")
-                                Text("Progress").tag(true).help("Compare progress by category")
-                            }
-                            .labelsHidden().pickerStyle(.segmented)
+                            DeckViewPicker(progress: $progress)
                         }
                     }
                 #endif
                 ToolbarItemGroup {
+                    #if os(macOS)
+                        if total > 0 { cardFilters }
+                    #endif
                     Menu {
                         DeckActions(summary: summary, category: progress ? nil : category)
                     } label: {
@@ -105,54 +142,35 @@ struct BrowserView: View {
     var cardList: some View {
         VStack(spacing: 0) {
             #if os(macOS)
-                if total > 0 {
-                    examBanner
-                    header
-                    if let summary {
-                        HStack {
-                            Menu {
-                                Button("All Categories") { category = nil }
-                                ForEach(categories, id: \.self) { value in
-                                    Button {
-                                        category = value
-                                    } label: {
-                                        let title = value.isEmpty ? "Uncategorized" : value
-                                        if value == category {
-                                            Label(title, systemImage: "checkmark")
-                                        } else {
-                                            Text(title)
-                                        }
-                                    }
-                                }
-                                Divider()
-                                Button("Categorize Cards…", systemImage: "tag") {
-                                    model.sheet = .categorize(summary.deck, [])
-                                }
-                            } label: {
-                                Label(
-                                    category.map { $0.isEmpty ? "Uncategorized" : $0 } ?? "All Categories",
-                                    systemImage: "tag"
-                                )
-                                .lineLimit(1)
-                            }.fixedSize(horizontal: false, vertical: true)
-                            Spacer()
-                            Picker("Filter", selection: $filter) {
-                                Text("All Cards").tag(CardFilter.all)
-                                Text("Due").tag(CardFilter.due)
-                                Text("New").tag(CardFilter.unseen)
-                                Text("Starred").tag(CardFilter.starred)
+                if let summary {
+                    GeometryReader { proxy in
+                        let layout = MacDeckLayout(size: proxy.size)
+                        VStack(spacing: 0) {
+                            MacDeckHeader(
+                                summary: summary, layout: layout, status: deckStatus(summary),
+                                hasReady: hasReady, hasCards: !items.isEmpty, study: study
+                            )
+                            examBanner
+                            if total > 0 {
+                                macRows.id(page)
+                                    .padding(.horizontal, max(0, layout.margin - 14))
+                            } else {
+                                Spacer()
                             }
-                            .labelsHidden().pickerStyle(.menu).fixedSize()
-                        }.padding(.horizontal, 22).padding(.bottom, 10)
+                        }
                     }
-
-                    Divider()
-                }
-                if items.isEmpty {
-                    empty
+                    .frame(maxWidth: 1400)
+                    .frame(maxWidth: .infinity)
                 } else {
-                    CardTable(rows: items, version: model.revision, model: model)
-                    if more { Button("Show More Cards") { loadMore() }.padding(10) }
+                    if total > 0 {
+                        HStack(spacing: 8) { studyButtons }
+                            .controlSize(.large)
+                            .disabled(items.isEmpty)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(24)
+                        Divider()
+                    }
+                    macRows
                 }
             #else
                 if let summary {
@@ -188,9 +206,8 @@ struct BrowserView: View {
             #endif
         }
         #if os(macOS)
-            .searchable(text: $search, prompt: "Search cards and tags")
             .focusedSceneValue(
-                \.studyScope, StudyScope(category: category, hasReady: hasReady, hasCards: !items.isEmpty, start: study)
+                \.studyScope, progress ? nil : StudyScope(category: category, hasReady: hasReady, hasCards: !items.isEmpty, start: study)
             )
         #endif
         .onChange(of: category) {
@@ -355,37 +372,74 @@ struct BrowserView: View {
             return summary.due > 0 ? count + " · \(summary.due) due" : count
         }
     #else
-        private var header: some View {
-            HStack(spacing: 20) {
-                #if os(macOS)
-                    if let summary { DeckStack(summary: summary).frame(width: 160) }
-                #endif
-                VStack(alignment: .leading, spacing: 14) {
-                    if let summary {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(
-                                category.map { $0.isEmpty ? "Uncategorized" : $0 }
-                                    ?? DeckSummary.studyLabel(due: summary.due, unseen: summary.unseen)
-                            )
-                            .font(.title2.weight(.semibold)).lineLimit(1)
-                            HStack {
-                                Text(summary.deck.algorithm.label)
-                                if summary.deck.isBank { Label("Question Bank", systemImage: "tray.2") }
-                            }.font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { studyButtons }
-                            .controlSize(.large).fixedSize()
-                        HStack(spacing: 6) { studyButtons }
-                            .controlSize(.regular).fixedSize()
-                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) { studyButtons }
-                    }
-                    .disabled(items.isEmpty)
-                }
-                Spacer(minLength: 0)
+        @ViewBuilder private var macRows: some View {
+            if items.isEmpty {
+                empty
+            } else {
+                CardTable(
+                    rows: items, version: model.revision, model: model,
+                    isDeck: summary != nil, showsCategory: summary == nil || hasCategories
+                )
+                if more { Button("Show More Cards") { loadMore() }.padding(10) }
             }
-            .padding(24)
+        }
+
+        private var filtered: Bool { category != nil || filter != .all }
+        private var hasCategories: Bool { categories.contains { !$0.isEmpty } }
+
+        private func deckStatus(_ summary: DeckSummary) -> String {
+            var parts: [String] = []
+            if filtered || !search.isEmpty {
+                if let category { parts.append(category.isEmpty ? "Uncategorized" : category) }
+                switch filter {
+                case .all: break
+                case .due: parts.append("Due")
+                case .unseen: parts.append("New")
+                case .starred: parts.append("Starred")
+                }
+                parts.append("\(items.count)\(more ? "+" : "") \(items.count == 1 ? "match" : "matches")")
+            } else {
+                if summary.deck.isBank { parts.append("Question Bank") }
+                parts.append("\(total) \(total == 1 ? "card" : "cards")")
+                if total > 0 { parts.append(DeckSummary.studyLabel(due: summary.due, unseen: summary.unseen)) }
+            }
+            return parts.joined(separator: " · ")
+        }
+
+        private var cardFilters: some View {
+            Menu {
+                Picker("Show", selection: $filter) {
+                    Text("All Cards").tag(CardFilter.all)
+                    Text("Due").tag(CardFilter.due)
+                    Text("New").tag(CardFilter.unseen)
+                    Text("Starred").tag(CardFilter.starred)
+                }
+                .pickerStyle(.inline)
+                if hasCategories {
+                    Menu("Category", systemImage: "tag") {
+                        Picker("Category", selection: $category) {
+                            Text("All Categories").tag(String?.none)
+                            ForEach(categories, id: \.self) { value in
+                                Text(value.isEmpty ? "Uncategorized" : value).tag(Optional(value))
+                            }
+                        }.pickerStyle(.inline)
+                    }
+                }
+                if filtered {
+                    Divider()
+                    Button("Clear Filters") {
+                        category = nil
+                        filter = .all
+                    }
+                }
+            } label: {
+                Label("Filter Cards", systemImage: filtered
+                    ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+            }
+            .menuIndicator(.hidden)
+            .help("Filter cards by status or category")
+            .onChange(of: category) { progress = false }
+            .onChange(of: filter) { progress = false }
         }
 
         @ViewBuilder private var studyButtons: some View {

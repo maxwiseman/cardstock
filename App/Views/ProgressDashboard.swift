@@ -36,6 +36,13 @@ struct ProgressDashboard: View {
         return theme == .citrus || theme == .sand ? .indigo : theme?.accent ?? .indigo
     }
     private var metric: String { source == .review ? "Recall" : "Accuracy" }
+    private var coverageLabel: String {
+        switch source {
+        case .review: "Cards reviewed"
+        case .quiz: "Cards quizzed"
+        case .written: "Cards answered"
+        }
+    }
     private var explanation: String {
         switch source {
         case .review: "Recall counts Hard, Good and Easy as remembered. Lowest recall appears first."
@@ -56,6 +63,13 @@ struct ProgressDashboard: View {
         ScrollView {
             if let report {
                 VStack(alignment: .leading, spacing: compact ? 16 : 22) {
+                    #if os(macOS)
+                        if let deckID, let deck = model.summary(deckID)?.deck {
+                            Text(deck.name)
+                                .font(.system(size: 28, weight: .bold))
+                                .lineLimit(2).accessibilityAddTraits(.isHeader)
+                        }
+                    #endif
                     selectors
                     VStack(spacing: compact ? 13 : 20) {
                         let layout =
@@ -71,7 +85,7 @@ struct ProgressDashboard: View {
                                 Divider().frame(height: 34)
                                 stat("Day streak", "\(report.streak)")
                                 Divider().frame(height: 34)
-                                stat("Reviewed", "\(report.seen)/\(report.cards)")
+                                stat(coverageLabel, "\(report.distinctCards)/\(report.cards)")
                             }
                         }
                     }
@@ -123,7 +137,7 @@ struct ProgressDashboard: View {
                         DisclosureGroup("Details") {
                             LabeledContent(source == .review ? "Reviews" : "Answers", value: "\(report.total.attempts)")
                             LabeledContent("Day streak", value: "\(report.streak)")
-                            LabeledContent("Reviewed", value: "\(report.seen) of \(report.cards)")
+                            LabeledContent(coverageLabel, value: "\(report.distinctCards) of \(report.cards)")
                             Text(explanation).foregroundStyle(.secondary)
                             metricsHelp
                         }.font(.subheadline)
@@ -168,7 +182,7 @@ struct ProgressDashboard: View {
 
     private var metricsHelp: some View {
         Text(
-            "Reviewed counts cards scheduled at least once. The streak counts consecutive study days for the selected mode."
+            "Each card counts once in the selected period. The streak counts consecutive study days in this mode."
         )
         .font(.caption).foregroundStyle(.secondary)
     }

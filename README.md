@@ -41,8 +41,8 @@ On iPhone, **Library** and **Progress** keep separate navigation histories. The 
 | --- | --- |
 | Review | Up to 100 due or unseen cards. A dash in Due means there is no schedule yet. Grading changes the due date. Hard, Good and Easy count as recalled, Again counts as missed. |
 | Practice | Up to 50 shuffled cards. Free recall with no change to scores or due dates. |
-| Quiz | Up to 10 questions, separate accuracy history, optional retry of missed questions. Retries count as attempts. The review schedule stays unchanged. |
-| Write | Type a definition, a translation, a missing word or a numerical answer. Confirm or override the suggested grade to save a written score. On iPhone, use Skip to retry a question later without recording an attempt. |
+| Quiz | Up to 10 multiple-choice questions with separate accuracy history and an optional retry of missed questions. Retries count as attempts. The review schedule stays unchanged. |
+| Write | Type a definition, a translation, a missing word or a numerical answer. Confirm or override the suggested grade to save a written score. Use Skip on iPhone or Study Options → Skip Question on Mac to retry later without recording an attempt. |
 
 ### Study Tools
 
@@ -52,7 +52,7 @@ Open **Deck Options → Study Tools** on either platform. Select a dated **Exam 
 
 **During study**, use the speaker for pronunciation or the options menu for the scratchpad on iOS, confidence, card history, notes and **Explain It Back**. Some actions appear only after revealing the answer. Hint use caps a review at Hard and flags an aided quiz or written answer for another try.
 
-**Quiz choices.** Cardstock draws up to three written alternatives first, then looks at compatible linked answers and similar answers from the same category. It checks numeric content, length, duplicate answers, repeated prompts and shared tags. It can show fewer than four choices. A card with no usable alternatives, a media answer or a long answer uses reveal and self-check. Provide at least three alternatives for full control of a four-choice question. After a selection, Cardstock reveals the explanation for the right answer and, after a miss, the explanation for the chosen alternative. Try the **Principles of Design** example deck.
+**Quiz choices.** Cardstock draws up to three written alternatives first, then looks at compatible linked answers and similar answers from the same category. It checks numeric content, length, duplicate answers, repeated prompts and shared tags. Each question has two to four choices. If an answer has no usable alternative, Cardstock looks for another question. A round can be shorter if too few cards qualify. Use **Quiz & Links** to add one or more alternatives to a short text answer. Use **Practice** or **Write** for long or media-only answers. Randomized formulas generate choices in the requested units. After a selection, Cardstock reveals the explanation for the right answer and, after a miss, the explanation for the chosen alternative. Try the **Principles of Design** example deck.
 
 **Related cards.** When the queue allows, Cardstock leaves three intervening prompts between linked cards. The gap shrinks in a small queue. Grading one card only updates that card's memory. Importing an Anki note automatically links its first 20 sibling cards within each deck.
 
@@ -75,6 +75,7 @@ Write uses direct text checks and, when available, [Apple Intelligence](https://
 | ⌘R / ⌘P / ⇧⌘Q | Review due / practice / quiz using the current card filters |
 | ⌘K / ⇧⌘T / ⇧⌘B | Write / Study Tools / make a blank from selected text |
 | Space / 1–4 | Reveal or continue / grade Again, Hard, Good or Easy |
+| Return | Check a written answer or accept the suggested grade |
 | Esc / ⌘, | Close a study session / open settings |
 
 ## Import and export
@@ -95,7 +96,7 @@ The Mac app and its bundled MCP server share `Library/Application Support/Cardst
 
 A checkout without `Local.xcconfig` runs locally on Mac and in the simulator. To enable iCloud in a fresh checkout, copy [Cloud.xcconfig](Cloud.xcconfig) to `Local.xcconfig`, replace the placeholder with the signing team and use automatic signing for the app and its two extensions. Use an app identifier your team owns and enable its CloudKit container named `iCloud.<bundle identifier>`. The default bundle ID is `com.maxwiseman.Cardstock`. Override `CARDSTOCK_BUNDLE_ID` in the local file if needed. Register the `.Share` and `.Widgets` suffixes and grant the app and both extensions the same `group.<bundle identifier>` App Group. Local signing settings are ignored by Git.
 
-The signed app uses the private **Development** database in the `CardstockV1` zone. Both devices need the same iCloud account, container and environment. Changes sync on activation, periodically in the foreground and through **Settings → Sync Now**. The app queues offline edits and checks for local writes by the MCP server while active. The server has no iCloud credentials of its own.
+Signed Debug builds use the **Development** CloudKit environment. Release builds use **Production**. Each uses the private `CardstockV1` zone. See the [TestFlight checklist](docs/TestFlight.md) before distributing builds. Both devices need the same iCloud account, container and environment. Changes sync on activation, periodically in the foreground and through **Settings → Sync Now**. The app queues offline edits and checks for local writes by the MCP server while active. The bundled server writes locally. The running graphical app handles sync.
 
 When signed out, Cardstock keeps working locally and pauses its periodic iCloud checks. It checks again when the account changes, you return to the app or you choose **Sync Now**. Temporary service and network failures retry automatically.
 
@@ -158,4 +159,4 @@ The tests use temporary libraries. With the `anki==26.11` Python package availab
 
 For a signed Debug build on a Mac signed in to iCloud, `./script/build_and_run.sh --verify-cloud` runs an opt-in check using two temporary databases and a unique private development zone. It exercises media, categories, offline edits, quizzes, alternatives, answer explanations, links, review progress, written scores, diagram masks, formula definitions and annotated examples, hints, confidence and deletion and recreation of notes and plans. The app removes the test zone on completion and reports the result in a dialog. Run normally afterward.
 
-The interface uses system navigation and toolbars, including the deck view switch. On iPhone the deck fills the study screen. Glass controls include the quiz choices, written answer field and review actions. Reduce Transparency gives quiz choices a solid background. Quiz and Write share a native feedback sheet for text answers in portrait. See Apple’s [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) and [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) guidance. The app includes [third-party license notices](App/ThirdPartyNotices.txt) for Swift FSRS, SwiftMath, ZIPFoundation, Zstandard, FluidAudio and its dependencies.
+The interface uses system navigation and toolbars, including the deck view switch. The deck color and illustration fill the Mac study window and the iPhone study screen in every mode. Glass controls include the quiz choices, written answer field and review actions. Reduce Transparency gives quiz choices a solid background. Quiz and Write share a feedback panel on Mac and a native feedback sheet on iPhone for text answers in portrait. See Apple’s [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) and [Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars) guidance. The app includes [third-party license notices](App/ThirdPartyNotices.txt) for Swift FSRS, SwiftMath, ZIPFoundation, Zstandard, FluidAudio and its dependencies.

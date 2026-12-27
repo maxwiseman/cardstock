@@ -73,12 +73,17 @@ struct StudyView: View {
         @ScaledMetric(relativeTo: .title) private var inlineSize: CGFloat = 30
     #endif
 
-    private var hasChoices: Bool { item != nil && !session.choices.isEmpty }
-    private var fullPage: Bool {
-        #if os(iOS)
-            true
+    private var canShowTextFeedback: Bool {
+        item?.card.backImage == nil && item?.card.backAudio == nil && !session.solution.isEmpty
+    }
+
+    private var showsResponses: Bool {
+        if session.mode == .quiz { return true }
+        #if os(macOS)
+            // Keep image and audio answers on the page where they can be inspected.
+            return session.assessment != nil && canShowTextFeedback
         #else
-            hasChoices
+            return false
         #endif
     }
 
@@ -168,45 +173,27 @@ struct StudyView: View {
             #endif
             SessionProgress(
                 index: session.index, count: session.items.count, answered: session.revealed,
-                tint: fullPage ? studyAccent : theme.accent
+                tint: studyAccent
             )
             .padding(.horizontal, 22)
             if let item {
-                if fullPage {
-                    studyContext
-                        .padding(.horizontal, 20).padding(.top, 12)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                }
-                if hasChoices {
-                    quizFace(item)
+                studyContext
+                    .padding(.horizontal, 20).padding(.top, 12)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                if showsResponses {
+                    responsePage(item)
                         .id(item.id)
                         .transition(.opacity)
                 } else {
-                    #if os(iOS)
-                        mobileStudy(item)
-                    #else
-                        VStack(spacing: session.mode == .write ? 12 : 18) {
-                            studyContext
-                            face(item)
-                                .id(item.id)
-                                .transition(
-                                    .asymmetric(
-                                        insertion: .move(edge: .trailing).combined(with: .opacity),
-                                        removal: .move(edge: .leading).combined(with: .opacity)))
-                            if session.mode == .write { writingControls } else { controls }
-                        }
-                        .padding(22)
-                    #endif
+                    recallPage(item)
                 }
             } else {
                 completion
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .tint(fullPage && item != nil ? studyAccent : Color.accentColor)
-        .background {
-            if fullPage { StudyPaper(theme: theme, icon: deck?.coverIcon).ignoresSafeArea() }
-        }
+        .tint(item != nil ? studyAccent : Color.accentColor)
+        .background { StudyPaper(theme: theme, icon: deck?.coverIcon).ignoresSafeArea() }
     }
 
     var body: some View {
@@ -288,6 +275,10 @@ struct StudyView: View {
                 if session.mode == .write && !session.revealed && grading == nil {
                     Button("Show Answer", systemImage: "eye") { check(allowModel: false) }
                 }
+            #else
+                if session.mode == .write && !session.revealed && grading == nil {
+                    Button("Skip Question", systemImage: "forward.end") { skip() }
+                }
             #endif
             if let item, session.deadline == nil {
                 if session.revealed || session.mode == .practice {
@@ -326,7 +317,7 @@ struct StudyView: View {
                 Text(
                     session.isBlank
                         ? "Fill in the blank" : (session.mode == .quiz ? "Multiple choice" : "Written answer"))
-            } else if session.assisted && revealed && !hasChoices && session.mode != .practice {
+            } else if session.assisted && revealed && !showsResponses && session.mode != .practice {
                 Text(session.mode == .review ? "Used a hint · Hard or Again" : "Used a hint · Try again unassisted")
                     .font(.subheadline)
             } else {
@@ -362,7 +353,7 @@ struct StudyView: View {
 
     // The choices are anchored controls. Fall back to a single scrollable
     // page if long translations or large type leave too little prompt space.
-    private func quizFace(_ item: StudyItem) -> some View {
+    private func responsePage(_ item: StudyItem) -> some View {
         ViewThatFits(in: .vertical) {
             VStack(spacing: 8) {
                 GeometryReader { area in
@@ -375,7 +366,7 @@ struct StudyView: View {
                 }
                 .frame(minHeight: 145)
                 .overlay(alignment: .topTrailing) { enlargeButton(item) }
-                quizResponses(anchored: true).fixedSize(horizontal: false, vertical: true)
+                responses(anchored: true).fixedSize(horizontal: false, vertical: true)
             }
             GeometryReader { area in
                 ScrollViewReader { scroll in
@@ -387,13 +378,13 @@ struct StudyView: View {
                                 .frame(maxWidth: .infinity, minHeight: 145)
                                 .overlay(alignment: .topTrailing) { enlargeButton(item) }
                             Spacer(minLength: 0)
-                            quizResponses(anchored: false).id("verdict")
+                            responses(anchored: false).id("verdict")
                         }
                         .frame(minHeight: area.size.height)
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                    .onChange(of: session.selected, initial: true) {
-                        if session.selected != nil { scroll.scrollTo("verdict", anchor: .top) }
+                    .onChange(of: session.revealed, initial: true) {
+                        if session.revealed { scroll.scrollTo("verdict", anchor: .top) }
                     }
                 }
             }
@@ -406,7 +397,7 @@ struct StudyView: View {
                 expandDiagram += 1
             } label: {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.callout.weight(.medium)).foregroundStyle(fullPage ? studyInk : theme.ink)
+                    .font(.callout.weight(.medium)).foregroundStyle(studyInk)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -419,17 +410,13 @@ struct StudyView: View {
         let card = item.card
         let image = answer ? card.backImage : card.frontImage
         let audio = answer ? card.backAudio : card.frontAudio
-        let ink = fullPage ? studyInk : theme.ink
+        let ink = studyInk
         return VStack(spacing: 15) {
-            if !fullPage {
-                Text(answer ? "ANSWER" : "QUESTION")
-                    .font(.caption.bold()).tracking(1.5).foregroundStyle(ink.opacity(0.65))
-            }
             if answer && !session.prompt.isEmpty {
                 MathText(session.prompt, size: 15, centered: true)
                     .font(.callout).foregroundStyle(ink.opacity(0.8)).lineLimit(3)
             }
-            let large = fullPage && !answer && session.prompt.count < 55 && image == nil
+            let large = !answer && session.prompt.count < 55 && image == nil
             MathText(
                 answer ? session.solution : session.prompt, size: large ? 32 : 28,
                 inlineSize: large ? inlineSize * 1.15 : inlineSize, centered: true
@@ -445,7 +432,7 @@ struct StudyView: View {
             if let mask = card.occlusion, let image, let data = try? model.library.media(image) {
                 MaskedPicture(
                     data: data, mask: mask, revealed: session.revealed,
-                    maximumHeight: max(120, available.height - (hasChoices ? 90 : answer ? 168 : 138)),
+                    maximumHeight: max(120, available.height - (showsResponses ? 90 : answer ? 168 : 138)),
                     availableWidth: max(1, available.width - (session.mode == .write ? 36 : 52)),
                     expandRequest: expandDiagram)
             } else {
@@ -467,7 +454,7 @@ struct StudyView: View {
                     }
                 }.foregroundStyle(ink)
             }
-            if answer || hasChoices, session.deadline == nil, let source = card.source {
+            if answer || showsResponses, session.deadline == nil, let source = card.source {
                 CardSource(text: source).foregroundStyle(ink)
                     .opacity(session.revealed ? 1 : 0)
                     .allowsHitTesting(session.revealed)
@@ -485,178 +472,152 @@ struct StudyView: View {
         .multilineTextAlignment(.center)
     }
 
-    #if os(iOS)
-        @ViewBuilder private func mobileStudy(_ item: StudyItem) -> some View {
-            if session.mode == .write && !session.revealed {
+    @ViewBuilder private func recallPage(_ item: StudyItem) -> some View {
+        if session.mode == .write && !session.revealed {
+            #if os(iOS)
                 WritingArea(
                     text: $draft, focus: $typing, theme: theme, checking: grading != nil,
                     skip: skip, check: { check() }, selfCheck: { check(allowModel: false) },
-                    prompt: mobilePrompt(item))
-            } else if panel != nil {
-                mobilePrompt(item)
-                    .padding(.bottom, max(150, coveredHeight + 8))
-            } else {
-                mobilePrompt(item)
-                mobileActions
-                    .frame(maxWidth: 640)
+                    prompt: recallPrompt(item))
+            #else
+                recallPrompt(item)
+                writingControls
                     .padding(.horizontal, 18).padding(.bottom, 16)
-            }
-        }
-
-        private func mobilePrompt(_ item: StudyItem) -> some View {
-            GeometryReader { area in
-                ScrollView {
-                    question(item, answer: session.revealed && panel == nil, available: area.size)
-                        .padding(.horizontal, 26).padding(.vertical, 16)
-                        .frame(maxWidth: .infinity, minHeight: area.size.height)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if typing {
-                                typing = false
-                            } else if session.mode != .write && !session.revealed {
-                                reveal()
-                            }
-                        }
+            #endif
+        } else {
+            #if os(iOS)
+                if panel != nil {
+                    recallPrompt(item).padding(.bottom, max(150, coveredHeight + 8))
+                } else {
+                    recallWithActions(item)
                 }
-                .scrollBounceBehavior(typing ? .always : .basedOnSize)
-                .scrollDismissesKeyboard(.interactively)
-                .overlay(alignment: .topTrailing) { enlargeButton(item) }
-                .id(item.id + (session.revealed && panel == nil ? "-back" : "-front"))
-                .transition(.opacity)
-            }
+            #else
+                recallWithActions(item)
+            #endif
         }
+    }
 
-        @ViewBuilder private var mobileActions: some View {
-            if !session.revealed {
-                StudyPrimaryButton(title: "Show Answer", theme: theme, action: reveal)
-                    .keyboardShortcut(.space, modifiers: [])
-            } else if session.mode == .review {
-                StudyRatings(
-                    grades: session.assisted ? [.again, .hard] : Grade.allCases,
-                    interval: interval, advance: { advance($0) })
-            } else if session.mode == .practice {
-                StudyPrimaryButton(title: "Continue", theme: theme) { advance() }
-                    .keyboardShortcut(.space, modifiers: [])
-            } else if let result = session.assessment, result.outcome == .correct || result.outcome == .missed {
-                let success = result.outcome == .correct
-                ConfirmationButtons(
-                    secondary: success ? "Mark Missed" : "Mark Correct", primary: "Continue", theme: theme,
-                    alternate: { advance(success ? .again : .good) }, confirm: { advance(success ? .good : .again) })
-            } else {
-                VStack(spacing: 10) {
-                    if session.assessment?.canRetry == true {
-                        if grading != nil {
-                            ProgressView()
-                        } else {
-                            Button("Retry Check", systemImage: "arrow.clockwise") { check() }
-                                .buttonStyle(.borderless)
+    private func recallWithActions(_ item: StudyItem) -> some View {
+        VStack(spacing: 0) {
+            recallPrompt(item)
+            recallActions
+                .frame(maxWidth: 640)
+                .padding(.horizontal, 18).padding(.bottom, 16)
+        }
+    }
+
+    private func recallPrompt(_ item: StudyItem) -> some View {
+        GeometryReader { area in
+            ScrollView {
+                question(item, answer: session.revealed && panel == nil, available: area.size)
+                    .padding(.horizontal, 26).padding(.vertical, 16)
+                    .frame(maxWidth: .infinity, minHeight: area.size.height)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        if typing {
+                            typing = false
+                        } else if session.mode != .write && !session.revealed {
+                            reveal()
                         }
                     }
-                    ConfirmationButtons(
-                        secondary: "Missed", primary: "Got It", theme: theme,
-                        alternate: { advance(.again) }, confirm: { advance(.good) })
-                }
             }
+            .scrollBounceBehavior(typing ? .always : .basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .overlay(alignment: .topTrailing) { enlargeButton(item) }
+            .id(item.id + (session.revealed && panel == nil ? "-back" : "-front"))
+            .transition(.opacity)
         }
+    }
 
-        private func skip() {
-            guard grading == nil else { return }
-            typing = false
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
-                session.skip()
-                draft = ""
+    @ViewBuilder private var recallActions: some View {
+        if !session.revealed {
+            StudyPrimaryButton(title: "Show Answer", theme: theme, action: reveal)
+                .keyboardShortcut(.space, modifiers: [])
+        } else if session.mode == .review {
+            StudyRatings(
+                grades: session.assisted ? [.again, .hard] : Grade.allCases,
+                interval: interval, advance: { advance($0) })
+        } else if session.mode == .practice {
+            StudyPrimaryButton(title: "Continue", theme: theme) { advance() }
+                .keyboardShortcut(.space, modifiers: [])
+        } else if let result = session.assessment, result.outcome == .correct || result.outcome == .missed {
+            let success = result.outcome == .correct
+            ConfirmationButtons(
+                secondary: success ? "Mark Missed" : "Mark Correct", primary: "Continue", theme: theme,
+                alternate: { advance(success ? .again : .good) }, confirm: { advance(success ? .good : .again) })
+        } else {
+            VStack(spacing: 10) {
+                if session.assessment?.canRetry == true {
+                    if grading != nil {
+                        ProgressView()
+                    } else {
+                        Button("Retry Check", systemImage: "arrow.clockwise") { check() }
+                            .buttonStyle(.borderless)
+                    }
+                }
+                ConfirmationButtons(
+                    secondary: "Missed", primary: "Got It", theme: theme,
+                    alternate: { advance(.again) }, confirm: { advance(.good) })
             }
-            if session.finished { model.refresh() }
         }
-    #endif
+    }
+
+    private func skip() {
+        guard grading == nil else { return }
+        typing = false
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16), completionCriteria: .removed) {
+            session.skip()
+            draft = ""
+        } completion: {
+            focusWrittenAnswer()
+        }
+        if session.finished { model.refresh() }
+    }
+
+    private func focusWrittenAnswer() {
+        #if os(macOS)
+            // During a transition the sheet can still own focus until the
+            // outgoing controls are removed from the key view loop.
+            if item != nil, session.mode == .write, !session.revealed, grading == nil, detail == nil {
+                typing = true
+            }
+        #endif
+    }
 
     #if os(macOS)
-        private func face(_ item: StudyItem) -> some View {
-            let answer = session.revealed
-            return GeometryReader { geometry in
-                ScrollView {
-                    question(item, answer: answer, available: geometry.size)
-                        .id(answer && session.mode != .quiz)
-                        .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                        .padding(session.mode == .write ? 18 : 26)
-                        .frame(maxWidth: .infinity, minHeight: geometry.size.height)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .background(theme.paper.mix(with: .white, by: 0.52).gradient)
-                .clipShape(.rect(cornerRadius: 25))
-                .overlay(RoundedRectangle(cornerRadius: 25).strokeBorder(theme.ink.opacity(0.14)))
-                .shadow(color: theme.ink.opacity(0.12), radius: 8, y: 5)
-                .contentShape(Rectangle())
-                .onTapGesture { if session.mode != .write && !answer { reveal() } }
-                .scrollDismissesKeyboard(.interactively)
-                .overlay(alignment: .topTrailing) { enlargeButton(item) }
-            }
-        }
-
-        private var isBlank: Bool { draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-        @ViewBuilder private var writingControls: some View {
-            if let result = session.assessment {
-                HStack {
-                    if result.outcome == .correct || result.outcome == .missed {
-                        let success = result.outcome == .correct
-                        Button(success ? "Mark Missed" : "Mark Correct") { advance(success ? .again : .good) }
-                            .buttonStyle(.bordered)
-                        Button("Continue") { advance(success ? .good : .again) }
-                            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                    } else {
-                        if result.canRetry {
-                            if grading != nil {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Button("Retry Check", systemImage: "arrow.clockwise") { check() }
-                                    .labelStyle(.iconOnly).help("Retry this answer on device")
-                            }
-                        }
-                        Button("Missed") { advance(.again) }.buttonStyle(.bordered)
-                        Button("Got It") { advance(.good) }.buttonStyle(.borderedProminent)
+        private var writingControls: some View {
+            let blank = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return VStack(spacing: 12) {
+                TextField("Type your answer", text: $draft, axis: .vertical)
+                    .accessibilityLabel("Your answer")
+                    .textFieldStyle(.plain)
+                    .font(.title3).lineLimit(1...4)
+                    .autocorrectionDisabled()
+                    .focused($typing)
+                    .disabled(grading != nil)
+                    .padding(.vertical, 15).padding(.horizontal, 19)
+                    .glassEffect(.regular, in: .rect(cornerRadius: 20))
+                    .onKeyPress(.return, phases: .down) { event in
+                        guard event.modifiers.isEmpty else { return .ignored }
+                        if !blank && grading == nil { check() }
+                        return .handled
                     }
-                }.controlSize(.large)
-            } else {
-                VStack(spacing: 12) {
-                    TextField("Type your answer", text: $draft, axis: .vertical)
-                        .accessibilityLabel("Your answer")
-                        .textFieldStyle(.roundedBorder)
-                        .font(.body).lineLimit(2...4)
-                        .autocorrectionDisabled()
-                        .focused($typing)
-                        .disabled(grading != nil)
-                        .submitLabel(.done)
-                        .onSubmit { if !isBlank && grading == nil { check() } }
-                        #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                        #else
-                            .onKeyPress(.return, phases: .down) { event in
-                                guard event.modifiers.isEmpty else { return .ignored }
-                                if !isBlank && grading == nil { check() }
-                                return .handled
-                            }
-                        #endif
-                        .task(id: item?.id) {
-                            guard grading == nil else { return }
-                            typing = true
-                        }
-                    if grading != nil {
-                        HStack {
-                            ProgressView().controlSize(.small)
-                            Text("Checking on device…").font(.callout).foregroundStyle(.secondary)
-                            Spacer()
-                            Button("Self-check") { check(allowModel: false) }.buttonStyle(.bordered)
-                        }.frame(minHeight: 42)
-                    } else {
-                        HStack {
-                            Button("Show Answer") { check(allowModel: false) }.buttonStyle(.bordered)
-                            Button("Check Answer") { check() }
-                                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                                .disabled(isBlank)
-                        }
-                        .controlSize(.large)
+                    .onAppear {
+                        if session.index == 0 { focusWrittenAnswer() }
                     }
+                if grading != nil {
+                    HStack {
+                        ProgressView().controlSize(.small)
+                        Text("Checking on device…").font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Self-check") { check(allowModel: false) }
+                            .buttonStyle(.glass).controlSize(.large)
+                    }.frame(minHeight: 44)
+                } else {
+                    ConfirmationButtons(
+                        secondary: "Show Answer", primary: "Check Answer", theme: theme,
+                        alternate: { check(allowModel: false) }, confirm: { check() },
+                        primaryDisabled: blank)
                 }
             }
         }
@@ -671,70 +632,33 @@ struct StudyView: View {
             guard !Task.isCancelled else { return }
             grading = nil
             #if os(iOS)
-                if horizontal == .compact, vertical == .regular, let card = item?.card,
-                    card.backImage == nil, card.backAudio == nil, !session.solution.isEmpty
-                {
+                if horizontal == .compact, vertical == .regular, canShowTextFeedback {
                     panel = StudyVerdict(session: session, theme: theme)
                 }
             #endif
         }
     }
 
-    private func quizResponses(anchored: Bool) -> some View {
-        QuizResponses(
+    private func responses(anchored: Bool) -> some View {
+        StudyResponses(
             choices: session.choices, verdict: panel ?? StudyVerdict(session: session, theme: theme),
-            anchored: anchored, showingPanel: panel != nil
-        ) { choice in
-            guard item != nil, !session.revealed else { return }
-            do {
-                try withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
-                    try session.answer(choice)
-                    #if os(iOS)
-                        if anchored, horizontal == .compact, vertical == .regular {
-                            panel = StudyVerdict(session: session, theme: theme)
-                        }
-                    #endif
-                }
-            } catch { issue = error.localizedDescription }
-        } advance: {
-            advance()
-        }
+            anchored: anchored, showingPanel: panel != nil, checking: grading != nil, retry: { check() },
+            choose: { choice in submit(choice, anchored: anchored) }, advance: advance)
     }
 
-    #if os(macOS)
-        @ViewBuilder var controls: some View {
-            if !session.revealed {
-                Button("Show Answer") { reveal() }.keyboardShortcut(.space, modifiers: [])
-                    .buttonStyle(.borderedProminent).controlSize(.extraLarge)
-            } else if session.mode == .review {
-                HStack(spacing: 8) {
-                    ForEach(session.assisted ? [Grade.again, .hard] : Grade.allCases, id: \.self) { grade in
-                        Button {
-                            advance(grade)
-                        } label: {
-                            VStack(spacing: 4) {
-                                Text(grade.label).fontWeight(.semibold)
-                                Text(interval(grade)).font(.caption).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 4)
-                        }
-                        .keyboardShortcut(KeyEquivalent(Character(String(grade.rawValue))), modifiers: [])
-                        .buttonStyle(.bordered)
-                        .help("\(grade.rawValue) · \(grade.label)")
+    private func submit(_ choice: String, anchored: Bool) {
+        guard item != nil, !session.revealed else { return }
+        do {
+            try withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                try session.answer(choice)
+                #if os(iOS)
+                    if anchored, horizontal == .compact, vertical == .regular {
+                        panel = StudyVerdict(session: session, theme: theme)
                     }
-                }
-            } else if session.mode == .quiz {
-                HStack {
-                    Button("Missed") { advance(.again) }.buttonStyle(.bordered)
-                    Button("Got It") { advance(.good) }.buttonStyle(.borderedProminent)
-                }.controlSize(.large)
-            } else {
-                Button("Continue") { advance() }.keyboardShortcut(.space, modifiers: [])
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                #endif
             }
-        }
-    #endif
+        } catch { issue = error.localizedDescription }
+    }
 
     var completion: some View {
         let skipped = session.skipped.count
@@ -759,6 +683,9 @@ struct StudyView: View {
                 if model.due > 0 {
                     Text("\(model.due) more due in your library.").foregroundStyle(.secondary)
                 }
+            } else if session.limitedByChoices {
+                Text("Some cards had no suitable choices. Add alternatives in Quiz & Links or study them in Practice.")
+                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
             } else {
                 Text("Your review schedule hasn’t changed.").foregroundStyle(.secondary)
             }
@@ -822,7 +749,11 @@ struct StudyView: View {
         do {
             grading?.cancel()
             grading = nil
-            try withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { try session.advance(grade: grade) }
+            try withAnimation(reduceMotion ? nil : .snappy(duration: 0.22), completionCriteria: .removed) {
+                try session.advance(grade: grade)
+            } completion: {
+                focusWrittenAnswer()
+            }
             draft = ""
             if session.finished { model.refresh() }
         } catch { issue = error.localizedDescription }
@@ -910,13 +841,8 @@ private struct WrittenFeedback: View {
         }
         .multilineTextAlignment(.leading)
         .foregroundStyle(ink)
-        #if os(macOS)
-            .padding(16)
-            .background(.white.opacity(0.65), in: .rect(cornerRadius: 15))
-        #else
-            .padding(.top, 12)
-            .overlay(alignment: .top) { Divider() }
-        #endif
+        .padding(.top, 12)
+        .overlay(alignment: .top) { Divider() }
         .frame(maxWidth: 485)
     }
 }

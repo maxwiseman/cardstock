@@ -46,6 +46,8 @@ public struct ProgressReport: Sendable {
     public let days: [DayResult]
     public let groups: [Breakdown]
     public let total: Score
+    /// Unique cards attempted in this mode and date range, including retries only once.
+    public let distinctCards: Int
     /// Distinct cards whose most recent attempt in the selected window was a miss.
     public let missedCardIDs: [String]
     public let streak: Int
@@ -206,6 +208,8 @@ extension Library {
             if $0.score.attempts != $1.score.attempts { return $0.score.attempts > $1.score.attempts }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
-        return ProgressReport(days: days, groups: ranked, total: total, missedCardIDs: missed, streak: streak)
+        return ProgressReport(
+            days: days, groups: ranked, total: total, distinctCards: lastAttempt.count,
+            missedCardIDs: missed, streak: streak)
     }
 }

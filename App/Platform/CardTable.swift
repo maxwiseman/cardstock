@@ -9,6 +9,8 @@
         let rows: [StudyItem]
         let version: Int
         let model: Workspace
+        let isDeck: Bool
+        let showsCategory: Bool
 
         func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -19,18 +21,29 @@
             let table = Table()
             table.style = .inset
             table.allowsMultipleSelection = true
-            table.rowHeight = 44
+            table.rowHeight = isDeck ? 48 : 44
             table.intercellSpacing = NSSize(width: 10, height: 4)
-            table.usesAlternatingRowBackgroundColors = true
+            table.usesAlternatingRowBackgroundColors = !isDeck
+            if isDeck {
+                scroll.drawsBackground = false
+                table.backgroundColor = .clear
+                table.headerView = DeckColumnHeader(frame: NSRect(x: 0, y: 0, width: 0, height: 30))
+            }
             table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+            // Start at the compact width. AppKit expands flexible columns to
+            // fill the viewport, but won't shrink oversized columns on first display.
             for (id, title, width) in [
-                ("star", "", 32), ("front", "Front", 275), ("back", "Back", 300), ("category", "Category", 126),
+                ("star", "", 32), ("front", "Front", 90), ("back", "Back", 100), ("category", "Category", 95),
                 ("status", "Due", 92),
             ] {
                 let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
                 column.title = title
                 column.minWidth = id == "star" ? 30 : 85
                 column.width = CGFloat(width)
+                if id == "category" {
+                    column.isHidden = !showsCategory
+                    column.maxWidth = 136
+                }
                 column.resizingMask =
                     (id == "front" || id == "back" || id == "category") ? [.autoresizingMask, .userResizingMask] : []
                 table.addTableColumn(column)
@@ -49,8 +62,18 @@
 
         func updateNSView(_ nsView: NSScrollView, context: Context) {
             guard let table = nsView.documentView as? Table else { return }
+            // A mounted table can still own keyboard focus behind Progress.
+            table.isEnabled = context.environment.isEnabled
+            if !table.isEnabled, table.window?.firstResponder === table {
+                table.window?.makeFirstResponder(nil)
+            }
             let old = context.coordinator.parent
-            guard old.version != version || old.rows.map(\.id) != rows.map(\.id) else { return }
+            if old.showsCategory != showsCategory {
+                table.tableColumn(withIdentifier: .init("category"))?.isHidden = !showsCategory
+                table.sizeToFit()
+            }
+            guard old.version != version || old.showsCategory != showsCategory
+                || old.rows.map(\.id) != rows.map(\.id) else { return }
             let selected = Set(
                 table.selectedRowIndexes.compactMap { old.rows.indices.contains($0) ? old.rows[$0].id : nil })
             context.coordinator.parent = self
@@ -59,9 +82,41 @@
             table.selectRowIndexes(restored, byExtendingSelection: false)
         }
 
+        // Keep AppKit's column dragging and resize handles, but let the deck
+        // background show through the column titles and between rows.
+        final class DeckColumnHeader: NSTableHeaderView {
+            override var isOpaque: Bool { false }
+
+            override func draw(_ dirtyRect: NSRect) {
+                guard let tableView else { return }
+                for (index, column) in tableView.tableColumns.enumerated() {
+                    let rect = headerRect(ofColumn: index)
+                    guard !column.isHidden, rect.intersects(dirtyRect) else { continue }
+                    let text = NSAttributedString(string: column.title, attributes: [
+                        .font: NSFont.systemFont(ofSize: 12, weight: .semibold),
+                        .foregroundColor: NSColor.secondaryLabelColor,
+                    ])
+                    text.draw(at: NSPoint(x: rect.minX + 5, y: floor(rect.midY - text.size().height / 2)))
+                    if index > 1 {
+                        NSColor.separatorColor.setFill()
+                        NSRect(x: rect.minX, y: rect.midY - 7, width: 1, height: 14).fill()
+                    }
+                }
+            }
+        }
+
+        final class DeckRow: NSTableRowView {
+            override func drawBackground(in dirtyRect: NSRect) {
+                super.drawBackground(in: dirtyRect)
+                NSColor.separatorColor.setFill()
+                NSRect(x: 48, y: bounds.maxY - 0.5, width: max(0, bounds.width - 54), height: 0.5).fill()
+            }
+        }
+
         final class Table: NSTableView {
             weak var handler: Coordinator?
             override func keyDown(with event: NSEvent) {
+                guard isEnabled else { return }
                 switch event.keyCode {
                 case 36, 49: handler?.open()
                 case 51, 117: handler?.deleteCard()
@@ -112,6 +167,14 @@
                 return parent.rows.count
             }
 
+            func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+                guard parent.isDeck else { return nil }
+                let id = NSUserInterfaceItemIdentifier("DeckRow")
+                let view = tableView.makeView(withIdentifier: id, owner: nil) as? DeckRow ?? DeckRow()
+                view.identifier = id
+                return view
+            }
+
             func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
                 guard let id = tableColumn?.identifier, parent.rows.indices.contains(row) else { return nil }
                 let item = parent.rows[row]
@@ -131,10 +194,12 @@
                 let cell = tableView.makeView(withIdentifier: id, owner: nil) as? CardCell ?? CardCell()
                 if cell.textField == nil {
                     cell.identifier = id
-                    let label = NSTextField(labelWithString: "")
+                    let wrap = parent.isDeck && (id.rawValue == "front" || id.rawValue == "back")
+                    let label = wrap ? NSTextField(wrappingLabelWithString: "") : NSTextField(labelWithString: "")
                     label.translatesAutoresizingMaskIntoConstraints = false
-                    label.lineBreakMode = .byTruncatingTail
-                    label.maximumNumberOfLines = 1
+                    label.maximumNumberOfLines = wrap ? 2 : 1
+                    label.cell?.truncatesLastVisibleLine = true
+                    label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
                     cell.addSubview(label)
                     cell.textField = label
                     NSLayoutConstraint.activate([
