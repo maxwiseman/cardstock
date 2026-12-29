@@ -1,6 +1,6 @@
 import Foundation
 
-/// A file is parsed exactly once, outside the live library. No source file or
+/// A preview lives outside the live library. No source file or
 /// security-scoped URL is needed after this initializer returns.
 public final class StagedImport: Sendable {
     public let filename: String
@@ -10,13 +10,17 @@ public final class StagedImport: Sendable {
     public let count: Int
     let url: URL
 
-    public init(source: URL) throws {
+    public convenience init(source: URL, detectLinkedImages: Bool = false) throws {
+        try self.init(source: source, images: detectLinkedImages ? .detect : .offline)
+    }
+
+    init(source: URL, images: AnkiImagePolicy) throws {
         filename = source.lastPathComponent
         let folder = URL.temporaryDirectory.appending(path: "CardstockImport-" + UUID().uuidString)
         url = folder.appending(path: "Preview.sqlite")
         do {
             let staging = try Library(url: url)
-            let parsed = try staging.importFile(source)
+            let parsed = try staging.importFile(source, images: images)
             count = parsed.count
             warnings = parsed.warnings
             decks = try staging.summaries().sorted {

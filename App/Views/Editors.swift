@@ -628,6 +628,6 @@ struct AttachmentView: View {
     }
 
     private func display(_ image: Image) -> some View {
-        image.resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 210)
+        image.resizable().scaledToFit().background(.white).frame(maxWidth: .infinity, maxHeight: 210)
     }
 }

@@ -5,6 +5,12 @@ import Observation
 /// View state lives only for the lifetime of the sheet. The target library is
 /// opened for writing only by the final Import action.
 @Observable final class ImportSession {
+    struct ImageRequest {
+        let source: URL
+        let links: AnkiImageLinks
+    }
+
+    var imageRequest: ImageRequest?
     var file: StagedImport?
     var decks: [Deck] = []
     var included = Set<String>()
@@ -45,9 +51,11 @@ import Observation
         if !saving { operation?.cancel() }
     }
 
-    func open(_ url: URL, existing: [DeckSummary]) {
+    func open(_ url: URL, existing: [DeckSummary], download: AnkiImageLinks? = nil, skipImages: Bool = false) {
         guard !saving, !reading, !suggesting else { return }
         reading = true
+        progressText = ""
+        fraction = 0
         issue = nil
         operation = Task {
             defer { reading = false }
@@ -55,7 +63,12 @@ import Observation
                 let job = Task.detached(priority: .userInitiated) {
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    return try StagedImport(source: url)
+                    if let download {
+                        return try await download.preview(source: url) { done, total in
+                            await self.setProgress(done, total, unit: "images")
+                        }
+                    }
+                    return try StagedImport(source: url, detectLinkedImages: !skipImages)
                 }
                 let preview = try await withTaskCancellationHandler {
                     try await job.value
@@ -87,6 +100,8 @@ import Observation
                 keepScheduling = true
                 edits.removeAll()
                 suggested.removeAll()
+            } catch let links as AnkiImageLinks {
+                imageRequest = ImageRequest(source: url, links: links)
             } catch is CancellationError {} catch { issue = error.localizedDescription }
         }
     }
@@ -111,9 +126,9 @@ import Observation
         }
     }
 
-    private func setProgress(_ done: Int, _ total: Int) {
+    private func setProgress(_ done: Int, _ total: Int, unit: String = "cards") {
         fraction = Double(done) / Double(max(1, total))
-        progressText = "\(done) of \(total) cards"
+        progressText = "\(done) of \(total) \(unit)"
     }
 
     func save(into model: Workspace) {

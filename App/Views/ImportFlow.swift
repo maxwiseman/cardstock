@@ -47,7 +47,11 @@ struct ImportFlow: View {
                         .font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
                         .padding(12)
                 }
-                if session.reading || session.saving {
+                if session.reading && !session.progressText.isEmpty {
+                    ProgressView("Downloading \(session.progressText)…", value: session.fraction)
+                        .frame(maxWidth: 300).padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if session.reading || session.saving {
                     ProgressView(session.reading ? "Reading decks…" : "Saving to your library…")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let file = session.file {
@@ -56,6 +60,30 @@ struct ImportFlow: View {
                     welcome
                 }
             }
+        }
+        .alert(
+            "Download linked images?",
+            isPresented: Binding(
+                get: { session.imageRequest != nil },
+                set: { if !$0 { session.imageRequest = nil } }),
+            presenting: session.imageRequest
+        ) { request in
+            Button("Download Images") {
+                session.open(request.source, existing: model.decks, download: request.links)
+            }
+            if request.links.canSkip {
+                Button("Continue Without Linked Images") {
+                    session.open(request.source, existing: model.decks, skipImages: true)
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { request in
+            let links = request.links
+            let hosts = links.hosts.joined(separator: ", ")
+            let images = links.count == 1 ? "1 image" : "\(links.count) images"
+            Text(
+                "This file links to \(images) on \(hosts). Downloading contacts these sites and any redirects. Images are saved for offline study when you import."
+            )
         }
         .disabled(session.saving)
         .interactiveDismissDisabled(session.saving)

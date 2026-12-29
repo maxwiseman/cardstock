@@ -392,7 +392,10 @@ struct StudyView: View {
     }
 
     @ViewBuilder private func enlargeButton(_ item: StudyItem) -> some View {
-        if item.card.occlusion != nil {
+        let answer = session.revealed && panel == nil && !showsResponses
+        let image = answer ? item.card.backImage : item.card.frontImage
+        let label = item.card.occlusion == nil ? "Enlarge Image" : "Enlarge Diagram"
+        if image != nil && (item.card.occlusion != nil || (answer ? session.solution : session.prompt).isEmpty) {
             Button {
                 expandDiagram += 1
             } label: {
@@ -401,7 +404,7 @@ struct StudyView: View {
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Enlarge Diagram").help("Enlarge Diagram")
+            .accessibilityLabel(label).help(Text(label))
             .padding(3)
         }
     }
@@ -416,25 +419,32 @@ struct StudyView: View {
                 MathText(session.prompt, size: 15, centered: true)
                     .font(.callout).foregroundStyle(ink.opacity(0.8)).lineLimit(3)
             }
+            let text = answer ? session.solution : session.prompt
             let large = !answer && session.prompt.count < 55 && image == nil
-            MathText(
-                answer ? session.solution : session.prompt, size: large ? 32 : 28,
-                inlineSize: large ? inlineSize * 1.15 : inlineSize, centered: true
-            )
-            .font(.system(large ? .largeTitle : .title, design: .serif, weight: .medium))
-            .foregroundStyle(ink)
-            .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            if !text.isEmpty {
+                MathText(
+                    text, size: large ? 32 : 28,
+                    inlineSize: large ? inlineSize * 1.15 : inlineSize, centered: true
+                )
+                .font(.system(large ? .largeTitle : .title, design: .serif, weight: .medium))
+                .foregroundStyle(ink)
+                .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
             if answer, session.problem == nil, let explanation = card.explanation(forAnswer: session.solution) {
                 MathText(explanation, size: 16, centered: true).font(.callout)
                     .foregroundStyle(ink.opacity(0.85))
                     .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
-            if let mask = card.occlusion, let image, let data = try? model.library.media(image) {
+            if card.occlusion != nil || text.isEmpty, let image, let data = try? model.library.media(image) {
                 MaskedPicture(
-                    data: data, mask: mask, revealed: session.revealed,
-                    maximumHeight: max(120, available.height - (showsResponses ? 90 : answer ? 168 : 138)),
+                    data: data, mask: card.occlusion, revealed: session.revealed,
+                    maximumHeight: max(
+                        120, available.height - (text.isEmpty ? 40 : showsResponses ? 90 : answer ? 168 : 138)),
                     availableWidth: max(1, available.width - (session.mode == .write ? 36 : 52)),
                     expandRequest: expandDiagram)
+                if let audio {
+                    AttachmentView(image: nil, audio: try? model.library.media(audio))
+                }
             } else {
                 AttachmentView(
                     image: image.flatMap { try? model.library.media($0) },

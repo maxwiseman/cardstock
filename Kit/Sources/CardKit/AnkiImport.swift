@@ -3,12 +3,16 @@ import Foundation
 
 extension Library {
     public func importFile(_ url: URL) throws -> ImportResult {
+        try importFile(url, images: .offline)
+    }
+
+    func importFile(_ url: URL, images: AnkiImagePolicy) throws -> ImportResult {
         let name = url.deletingPathExtension().lastPathComponent
         switch url.pathExtension.lowercased() {
         case "csv", "tsv", "txt":
             return try importText(String(contentsOf: url, encoding: .utf8), name: name)
         case "anki2", "anki21":
-            return try importAnki(url, name: name, archive: nil)
+            return try importAnki(url, name: name, archive: nil, images: images)
         case "apkg", "colpkg":
             let archive = try AnkiArchive(url: url)
             let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
@@ -16,17 +20,21 @@ extension Library {
             defer { try? FileManager.default.removeItem(at: folder) }
             let temp = folder.appending(path: "collection.sqlite")
             try archive.database(to: temp)
-            return try importAnki(temp, name: name, archive: archive)
+            return try importAnki(temp, name: name, archive: archive, images: images)
         default:
             throw LibraryError("Choose an Anki package, collection, CSV or tab-separated text file.")
         }
     }
 
-    private func importAnki(_ url: URL, name: String, archive: AnkiArchive?) throws -> ImportResult {
+    private func importAnki(
+        _ url: URL, name: String, archive: AnkiArchive?, images: AnkiImagePolicy
+    ) throws -> ImportResult {
         let source = try Database(url: url, readOnly: true, immutable: archive != nil)
         let schema = try AnkiSchema(db: source)
         var decks = [Int: Deck]()
         var media = [String: String]()
+        var linked = Set<URL>()
+        var linkedBytes = 0
         var validDiagrams = [String: Bool]()
         var warnings = Set<String>()
         var count = 0
@@ -39,14 +47,28 @@ extension Library {
                    c.due, c.queue, c.data, (SELECT max(id) FROM revlog WHERE cid=c.id), c.nid
             FROM cards c JOIN notes n ON n.id=c.nid ORDER BY c.nid, c.did, c.id
             """
-        func attachment(_ filename: String?, deck: Deck, diagram: Bool = false) throws -> String? {
+        func attachment(_ filename: String?, deck: Deck, audio: Bool = false, diagram: Bool = false) throws -> String? {
             guard let filename else { return nil }
             let key = deck.id + "/" + filename
             let cached = media[key]
             if diagram, validDiagrams[filename] == false { return nil }
             if let cached, !diagram || validDiagrams[filename] == true { return cached }
             // The same file may have been imported as ordinary media first.
-            let bytes = try cached.flatMap { try self.media($0) } ?? archive?.media(filename)
+            var bytes = try cached.flatMap { try self.media($0) } ?? archive?.media(filename)
+            if bytes == nil, !audio, let url = AnkiImageLinks.url(filename) {
+                if case .downloaded(let files) = images, let file = files[url] {
+                    let data = try Data(contentsOf: file)
+                    linkedBytes += data.count
+                    guard linkedBytes <= AnkiImageLinks.byteLimit else {
+                        throw LibraryError("Linked images exceed the import size limit.")
+                    }
+                    bytes = data
+                } else {
+                    linked.insert(url)
+                    guard linked.count <= 10_000 else { throw LibraryError("Too many linked images in one package.") }
+                    return nil
+                }
+            }
             guard let data = bytes, !data.isEmpty else {
                 if diagram {
                     validDiagrams[filename] = false
@@ -111,8 +133,8 @@ extension Library {
                     card.back = answer.text
                     card.frontImage = try attachment(question.image, deck: deck)
                     card.backImage = try attachment(answer.image, deck: deck)
-                    card.frontAudio = try attachment(question.audio, deck: deck)
-                    card.backAudio = try attachment(answer.audio, deck: deck)
+                    card.frontAudio = try attachment(question.audio, deck: deck, audio: true)
+                    card.backAudio = try attachment(answer.audio, deck: deck, audio: true)
                 case .unsupportedDiagram:
                     unsupportedDiagrams += 1
                     return
@@ -182,6 +204,19 @@ extension Library {
                 }
                 count += 1
             }
+            if !linked.isEmpty {
+                switch images {
+                case .detect:
+                    throw AnkiImageLinks(urls: linked, canSkip: count > 0)
+                case .offline:
+                    warnings.insert(
+                        "Linked images weren’t included in the file. Download them or export with media included.")
+                case .downloaded:
+                    let noun = linked.count == 1 ? "image" : "images"
+                    warnings.insert(
+                        "Couldn’t download \(linked.count) linked \(noun). Check your connection and try again.")
+                }
+            }
             if unsupportedDiagrams > 0 {
                 let cards = unsupportedDiagrams == 1 ? "card" : "cards"
                 warnings.insert(
@@ -195,7 +230,7 @@ extension Library {
                 )
             }
             guard count > 0 else {
-                if unsupportedDiagrams + missingDiagrams > 0 {
+                if !linked.isEmpty || unsupportedDiagrams + missingDiagrams > 0 {
                     throw LibraryError(warnings.sorted().joined(separator: " "))
                 }
                 throw LibraryError("No supported cards with two usable sides were found.")
@@ -334,7 +369,11 @@ struct AnkiSide {
         let safe = html.replacing(/(?is)<(script|style)\b[^>]*>.*?<\/\1>/, with: "")
         let images = safe.matches(of: /(?i)<img\b[^>]*?\bsrc\s*=\s*["']?([^"'>]+)["']?[^>]*>/)
         let sounds = safe.matches(of: /\[sound:([^\]]+)\]/)
-        image = images.first.map { Self.unescape(String($0.1)).removingPercentEncoding ?? String($0.1) }
+        image = images.first.map {
+            let source = Self.unescape(String($0.1))
+            // Keep reserved characters escaped in signed URLs. Anki filenames use decoded names.
+            return source.lowercased().hasPrefix("https://") ? source : source.removingPercentEncoding ?? source
+        }
         audio = sounds.first.map { String($0.1) }
         multiple = images.count > 1 || sounds.count > 1
         let plain = safe.replacing(/\[sound:[^\]]+\]/, with: "")

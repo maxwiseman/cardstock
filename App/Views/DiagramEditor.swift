@@ -33,7 +33,7 @@ extension Flashcard {
 /// or attachment padding is intentionally outside its coordinate space.
 struct MaskedPicture: View {
     let data: Data
-    let mask: OcclusionMask
+    let mask: OcclusionMask?
     let revealed: Bool
     var maximumHeight: CGFloat = 320
     var availableWidth: CGFloat? = nil
@@ -41,6 +41,7 @@ struct MaskedPicture: View {
     @State private var picture: DiagramImage?
     @State private var failed = false
     @State private var enlarged = false
+    private var enlargeLabel: String { mask == nil ? "Enlarge Image" : "Enlarge Diagram" }
 
     var body: some View {
         Group {
@@ -50,14 +51,16 @@ struct MaskedPicture: View {
                     .frame(maxWidth: .infinity, maxHeight: min(maximumHeight, fitted ?? maximumHeight))
                     .onChange(of: expandRequest) { enlarged = true }
                     .contextMenu {
-                        Button("Enlarge Diagram", systemImage: "arrow.up.left.and.arrow.down.right") { enlarged = true }
+                        Button(enlargeLabel, systemImage: "arrow.up.left.and.arrow.down.right") { enlarged = true }
                     }
-                    .accessibilityAction(named: "Enlarge Diagram") { enlarged = true }
+                    .accessibilityAction(named: Text(enlargeLabel)) { enlarged = true }
                     .sheet(isPresented: $enlarged) {
                         EnlargedDiagram(pixels: picture.pixels, mask: mask, revealed: revealed)
                     }
             } else if failed {
-                Label("Diagram unavailable", systemImage: "photo.badge.exclamationmark")
+                Label(
+                    mask == nil ? "Image unavailable" : "Diagram unavailable",
+                    systemImage: "photo.badge.exclamationmark")
             } else {
                 ProgressView().frame(height: 120)
             }
@@ -76,7 +79,7 @@ struct MaskedPicture: View {
 
 private struct DiagramFace: View {
     let pixels: CGImage
-    let mask: OcclusionMask
+    let mask: OcclusionMask?
     let revealed: Bool
 
     var body: some View {
@@ -84,35 +87,40 @@ private struct DiagramFace: View {
             .resizable().scaledToFit()
             .background(.white)
             .overlay {
-                GeometryReader { geometry in
-                    let box = mask.rect(in: geometry.size)
-                    let diameter = min(box.width, box.height)
-                    Rectangle()
-                        .fill(revealed ? Color.clear : Color.indigo)
-                        .overlay {
-                            if revealed {
-                                Rectangle().strokeBorder(.green, lineWidth: 2)
-                            } else if diameter > 12 {
-                                Image(systemName: "questionmark").font(
-                                    .system(size: min(18, diameter * 0.6), weight: .bold)
-                                )
-                                .foregroundStyle(.white)
+                if let mask {
+                    GeometryReader { geometry in
+                        let box = mask.rect(in: geometry.size)
+                        let diameter = min(box.width, box.height)
+                        Rectangle()
+                            .fill(revealed ? Color.clear : Color.indigo)
+                            .overlay {
+                                if revealed {
+                                    Rectangle().strokeBorder(.green, lineWidth: 2)
+                                } else if diameter > 12 {
+                                    Image(systemName: "questionmark").font(
+                                        .system(size: min(18, diameter * 0.6), weight: .bold)
+                                    )
+                                    .foregroundStyle(.white)
+                                }
                             }
-                        }
-                        .frame(width: box.width + 2, height: box.height + 2)
-                        .position(x: box.midX, y: box.midY)
+                            .frame(width: box.width + 2, height: box.height + 2)
+                            .position(x: box.midX, y: box.midY)
+                    }
                 }
             }
             .clipped()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(revealed ? "Diagram with the answer highlighted" : "Diagram with one hidden label")
+            .accessibilityLabel(
+                mask == nil
+                    ? "Card image"
+                    : (revealed ? "Diagram with the answer highlighted" : "Diagram with one hidden label"))
     }
 }
 
 private struct EnlargedDiagram: View {
     @Environment(\.dismiss) private var dismiss
     let pixels: CGImage
-    let mask: OcclusionMask
+    let mask: OcclusionMask?
     let revealed: Bool
     @State private var zoom = 1.0
 
